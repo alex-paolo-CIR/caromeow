@@ -371,11 +371,11 @@
       }
     }
 
-    // Check kitchen gift box (only active once spawned!)
+    // Check kitchen gift box (only active once spawned and close enough!)
     if (surprise.getState() === 'WRAPPED') {
       const giftTarget = surprise.hitBox ? [surprise.hitBox] : [surprise.giftBox];
       const hits = raycaster.intersectObjects(giftTarget, !surprise.hitBox);
-      if (hits.length > 0) {
+      if (hits.length > 0 && hits[0].distance < 3.0) {
         surprise.openGift();
         return true;
       }

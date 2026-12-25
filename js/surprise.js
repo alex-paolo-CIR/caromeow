@@ -774,6 +774,30 @@ window.AppSurprise = (function () {
     const flashOverlay = document.getElementById('reveal-flash');
     const bannerEl = document.getElementById('vase-reveal-banner');
     const openCtaBtn = document.getElementById('btn-open-gift-cta');
+    const aimRaycaster = new THREE.Raycaster();
+    const aimCenterNdc = new THREE.Vector2(0, 0);
+    const tmpCamFwd = new THREE.Vector3();
+    const tmpToGift = new THREE.Vector3();
+    const tmpGiftCenter = new THREE.Vector3(gPos.x, gPos.y + 0.16, gPos.z);
+
+    // Prevent aiming/triggering through the central bathroom or entryway closet walls
+    const sightBlockers = [
+      { minX: 4.22, maxX: 7.98, minZ: 3.62, maxZ: 4.50 }, // Entryway closet / south partition
+      { minX: 6.00, maxX: 6.62, minZ: 0.0, maxZ: 3.85 }   // Bathroom east wall
+    ];
+    function hasClearSightToGift(camPos) {
+      const steps = 6;
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps;
+        const sx = camPos.x + (tmpGiftCenter.x - camPos.x) * t;
+        const sz = camPos.z + (tmpGiftCenter.z - camPos.z) * t;
+        for (let b = 0; b < sightBlockers.length; b++) {
+          const o = sightBlockers[b];
+          if (sx > o.minX && sx < o.maxX && sz > o.minZ && sz < o.maxZ) return false;
+        }
+      }
+      return true;
+    }
 
     function setPoopBubbles(round) {
       if (round === 2) {
@@ -1019,8 +1043,22 @@ window.AppSurprise = (function () {
         }
 
         if (openCtaBtn) {
-          const dist = camera.position.distanceTo(gPos);
-          openCtaBtn.classList.toggle('visible', dist < 3.2);
+          const horizDist = Math.hypot(camera.position.x - gPos.x, camera.position.z - gPos.z);
+          let showCta = false;
+          if (horizDist < 2.65 && hasClearSightToGift(camera.position)) {
+            camera.getWorldDirection(tmpCamFwd);
+            tmpToGift.subVectors(tmpGiftCenter, camera.position).normalize();
+            const lookDot = tmpCamFwd.dot(tmpToGift);
+            const isReallyClose = horizDist < 1.15 && lookDot > 0.25;
+            let isAimingAtGift = lookDot > 0.978;
+            if (!isAimingAtGift && lookDot > 0.85 && giftBox.userData.hitBox) {
+              aimRaycaster.setFromCamera(aimCenterNdc, camera);
+              const aimHits = aimRaycaster.intersectObject(giftBox.userData.hitBox, false);
+              isAimingAtGift = aimHits.length > 0 && aimHits[0].distance < 2.75;
+            }
+            showCta = isReallyClose || isAimingAtGift;
+          }
+          openCtaBtn.classList.toggle('visible', showCta);
         }
       }
 
