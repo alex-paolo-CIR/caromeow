@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#14171f" />
+  <meta property="og:title" content="Joyeux Noël Caro — Visite 3D" />
+  <meta property="og:description" content="Entre dans ton appartement en 3D… une petite surprise de Noël t'attend !" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🎄</text></svg>" />
+  <title>Appartement — Joyeux Noël Caro</title>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #14171f;
+      color: #f4f1ea;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+
+    /* Welcome / Loading Splash Screen (also unlocks iOS/Android audio cleanly!) */
+    #welcome-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(20px + var(--safe-top)) calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
+      background: radial-gradient(circle at 50% 35%, rgba(36, 30, 44, 0.94) 0%, rgba(16, 18, 26, 0.98) 100%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+    #welcome-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .welcome-card {
+      width: 100%;
+      max-width: 390px;
+      text-align: center;
+      background: rgba(255, 250, 240, 0.06);
+      border: 1.5px solid rgba(255, 214, 128, 0.42);
+      border-radius: 24px;
+      padding: 28px 22px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 40px rgba(255, 196, 92, 0.14);
+    }
+    .welcome-badge {
+      display: inline-block;
+      background: rgba(200, 29, 47, 0.25);
+      border: 1px solid rgba(255, 214, 128, 0.55);
+      color: #ffe39e;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.3px;
+      text-transform: uppercase;
+      padding: 5px 13px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .welcome-card h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 28px;
+      line-height: 1.2;
+      color: #fff6e0;
+      margin-bottom: 10px;
+    }
+    .welcome-sub {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #dfd6c8;
+      margin-bottom: 18px;
+    }
+    .welcome-tips {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: rgba(14, 16, 22, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      font-size: 12.5px;
+      color: #e8dfd2;
+      text-align: left;
+    }
+    .welcome-tips span {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #btn-enter-app {
+      width: 100%;
+      min-height: 50px;
+      padding: 13px 16px;
+      border: 2px solid #ffe08a;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #c81d2f, #e86b24);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(200, 29, 47, 0.48);
+      transition: transform 0.18s ease, opacity 0.25s ease;
+    }
+    #btn-enter-app:disabled {
+      opacity: 0.72;
+      cursor: wait;
+    }
+    #btn-enter-app:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    /* Discreet Sound Toggle Button (top-right safe area) */
+    #btn-sound-toggle {
+      position: fixed;
+      top: calc(14px + var(--safe-top));
+      right: calc(14px + var(--safe-right));
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(18, 20, 28, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #fff8ea;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 38;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+    #btn-sound-toggle:active { transform: scale(0.92); }
+    #btn-sound-toggle.muted { opacity: 0.65; }
+
+    /* Minimal first-person center dot */
+    #player-crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 6px;
+      height: 6px;
+      margin: -3px 0 0 -3px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      z-index: 8;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    #player-crosshair.interactive {
+      transform: scale(1.8);
+      background: #ffd166;
+    }
+
+    /* Subtle auto-fading controls hint at entry */
+    #entry-hint {
+      position: fixed;
+      bottom: calc(24px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 18, 24, 0.68);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: rgba(255, 250, 242, 0.94);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.2px;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.8s ease;
+      white-space: normal;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+    #entry-hint.hidden { opacity: 0; }
+
+    /* Virtual Thumb Joystick (appears automatically on touch devices / phones!) */
+    #mobile-joystick {
+      display: none;
+      position: fixed;
+      bottom: calc(24px + var(--safe-bottom));
+      left: calc(20px + var(--safe-left));
+      width: 114px;
+      height: 114px;
+      border-radius: 50%;
+      background: rgba(20, 22, 28, 0.42);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(255, 255, 255, 0.34);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      touch-action: none;
+      z-index: 16;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    #mobile-joystick.touch-visible { display: block; }
+    #mobile-joystick.active {
+      background: rgba(20, 22, 28, 0.56);
+      border-color: rgba(255, 222, 138, 0.72);
+    }
+    .joy-dir {
+      position: absolute;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.45);
+      pointer-events: none;
+      line-height: 1;
+    }
+    .joy-dir.up { top: 8px; left: 50%; transform: translateX(-50%); }
+    .joy-dir.down { bottom: 8px; left: 50%; transform: translateX(-50%); }
+    .joy-dir.left { left: 9px; top: 50%; transform: translateY(-50%); }
+    .joy-dir.right { right: 9px; top: 50%; transform: translateY(-50%); }
+    #joystick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.74);
+      border: 2px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+      pointer-events: none;
+    }
+
+    /* Contextual in-game prompt when close to the gift */
+    #btn-open-gift-cta {
+      position: fixed;
+      bottom: calc(36px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) scale(0.92);
+      opacity: 0;
+      pointer-events: none;
+      min-height: 46px;
+      padding: 12px 22px;
+      border-radius: 999px;
+      border: 2px solid #ffe08a;
+      background: linear-gradient(135deg, #c81d2f, #e86b24);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(200, 29, 47, 0.5), 0 0 20px rgba(255, 210, 100, 0.4);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 18;
+      white-space: nowrap;
+    }
+    #btn-open-gift-cta.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) scale(1);
+      animation: giftPulse 1.8s infinite ease-in-out;
+    }
+    @keyframes giftPulse {
+      0%, 100% { transform: translateX(-50%) scale(1); }
+      50% { transform: translateX(-50%) scale(1.05); }
+    }
+
+    /* Christmas Card Modal (Cute message for Caro + Castorama Promo Troll) */
+    #christmas-card-modal {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(12, 14, 22, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+      z-index: 40;
+      padding: calc(14px + var(--safe-top)) calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+    }
+    #christmas-card-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .xmas-card {
+      width: 100%;
+      max-width: 430px;
+      max-height: calc(100dvh - 28px - var(--safe-top) - var(--safe-bottom));
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      background: linear-gradient(180deg, #fffaf0 0%, #f9eed9 100%);
+      color: #2b1d14;
+      border-radius: 20px;
+      border: 4px solid #c99738;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 0 6px #fffaf0, inset 0 0 0 8px #b51c2c;
+      padding: 24px 22px 20px;
+      text-align: center;
+      transform: scale(0.84) rotate(-2deg);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #christmas-card-modal.open .xmas-card {
+      transform: scale(1) rotate(0deg);
+    }
+    .xmas-top-ribbon {
+      display: inline-block;
+      background: #b51c2c;
+      color: #fff8e7;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .xmas-card h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 27px;
+      color: #9f1422;
+      margin-bottom: 10px;
+    }
+    .xmas-message {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #3d2c20;
+      margin-bottom: 16px;
+      padding: 0 4px;
+    }
+    .casto-voucher {
+      background: linear-gradient(135deg, #0054a6 0%, #003e7e 100%);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 15px 14px;
+      border: 2.5px dashed #ffd100;
+      box-shadow: 0 8px 20px rgba(0, 62, 126, 0.3);
+      margin-bottom: 16px;
+    }
+    .casto-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 1.2px;
+      color: #ffd100;
+      text-transform: uppercase;
+    }
+    .casto-sub {
+      font-size: 11px;
+      color: #cde4ff;
+      margin-top: 2px;
+      letter-spacing: 0.4px;
+    }
+    .casto-offer {
+      margin: 10px 0 8px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.3;
+    }
+    .casto-code-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .casto-code {
+      background: #ffd100;
+      color: #00346b;
+      font-family: "Courier New", monospace;
+      font-size: 15px;
+      font-weight: 900;
+      padding: 6px 12px;
+      border-radius: 8px;
+      letter-spacing: 0.8px;
+    }
+    #btn-copy-casto {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .casto-fineprint {
+      margin-top: 8px;
+      font-size: 10.5px;
+      color: #b7d7fb;
+      font-style: italic;
+    }
+    #btn-card-continue {
+      width: 100%;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #b51c2c, #d95d28);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(181, 28, 44, 0.36);
+    }
+
+    /* Laughing Poop Comic Overlay */
+    #poop-laugh-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 35;
+    }
+    #poop-laugh-overlay.show { opacity: 1; }
+    .comic-bubble {
+      position: absolute;
+      background: #fff9e6;
+      color: #1f140e;
+      border: 3px solid #2b1810;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-weight: 900;
+      font-size: 18px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+      animation: comicBounce 0.48s infinite alternate ease-in-out;
+    }
+    .cb-1 { top: 20%; left: 16%; color: #d62828; }
+    .cb-2 { top: 16%; right: 16%; color: #0054a6; animation-delay: 0.14s; }
+    .cb-3 { bottom: 20%; left: 50%; transform: translateX(-50%); font-size: 21px; background: #ffd100; animation-delay: 0.22s; }
+    @keyframes comicBounce {
+      from { transform: translateY(0) scale(1); }
+      to { transform: translateY(-10px) scale(1.08); }
+    }
+
+    /* Epic golden-white reveal flash */
+    #reveal-flash {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, #ffffff 0%, #ffe69a 55%, #ff9b42 100%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 45;
+    }
+
+    /* SKYN Elite Fake-Out #2 Luxury Banner */
+    #skyn-reveal-banner {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(28px);
+      opacity: 0;
+      pointer-events: none;
+      background: linear-gradient(145deg, rgba(16, 11, 24, 0.94), rgba(34, 16, 52, 0.92));
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 2px solid rgba(190, 128, 255, 0.82);
+      border-radius: 18px;
+      padding: 15px 18px;
+      text-align: center;
+      width: min(440px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62), 0 0 32px rgba(154, 82, 232, 0.42);
+      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 34;
+    }
+    #skyn-reveal-banner.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .skyn-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #7e38c9, #b26ef7);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    #skyn-reveal-banner h3 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      color: #f6d57a;
+      margin-bottom: 5px;
+      letter-spacing: 0.4px;
+    }
+    #skyn-reveal-banner p {
+      font-size: 13px;
+      color: #e4dbf2;
+      line-height: 1.45;
+      margin-bottom: 13px;
+    }
+    #btn-skyn-continue {
+      width: 100%;
+      padding: 11px 18px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(246, 213, 122, 0.72);
+      background: linear-gradient(135deg, #6d28b5, #9c4be8);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(124, 48, 204, 0.45);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    #btn-skyn-continue:hover {
+      transform: scale(1.02);
+      box-shadow: 0 10px 26px rgba(154, 82, 232, 0.65);
+    }
+
+    /* Hero Vase Reveal Celebration Banner */
+    #vase-reveal-banner {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(26px);
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(18, 20, 26, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(255, 204, 102, 0.72);
+      border-radius: 16px;
+      padding: 14px 18px;
+      text-align: center;
+      width: min(460px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+      transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 32;
+    }
+    #vase-reveal-banner.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    #vase-reveal-banner h3 { font-size: 16px; color: #ffe094; margin-bottom: 4px; }
+    #vase-reveal-banner p { font-size: 12.5px; color: #e8e2d8; margin-bottom: 10px; }
+    #btn-banner-explore {
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #ff6b2b, #e59a38);
+      color: #fff;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    /* Visible Cat Calling Beacon (tracks bedroom direction when cat calls Caro!) */
+    #cat-call-beacon {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.85);
+      opacity: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(24, 19, 15, 0.84);
+      backdrop-filter: blur(10px);
+      border: 2px solid #ffd570;
+      color: #fff9eb;
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 213, 112, 0.45);
+      z-index: 20;
+      white-space: nowrap;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #cat-call-beacon.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+      animation: catCallPulse 1.6s infinite ease-in-out;
+    }
+    #cat-call-arrow {
+      color: #ffd570;
+      font-size: 15px;
+    }
+    .beacon-room {
+      font-size: 11px;
+      font-weight: 600;
+      color: #ffd570;
+      background: rgba(255, 213, 112, 0.16);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    @keyframes catCallPulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 8px 28px rgba(0,0,0,0.45), 0 0 14px rgba(255,213,112,0.4); }
+      50% { transform: translate(-50%, -50%) scale(1.06); box-shadow: 0 10px 32px rgba(0,0,0,0.5), 0 0 28px rgba(255,213,112,0.85); }
+    }
+
+    /* Contextual prompt when near cat in bedroom */
+    #btn-talk-cat-cta {
+      position: fixed;
+      bottom: calc(36px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) scale(0.92);
+      opacity: 0;
+      pointer-events: none;
+      min-height: 46px;
+      padding: 12px 22px;
+      border-radius: 999px;
+      border: 2px solid #ffe49c;
+      background: linear-gradient(135deg, #5e4431, #8a6445);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), 0 0 18px rgba(255, 218, 128, 0.35);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 19;
+      white-space: nowrap;
+    }
+    #btn-talk-cat-cta.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* Cat Meow-to-French Morphing Dialogue Box */
+    #cat-dialogue-box {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(24px);
+      width: min(640px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+      background: rgba(20, 17, 15, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2px solid rgba(255, 216, 128, 0.72);
+      border-radius: 20px;
+      padding: 15px 18px 16px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), 0 0 28px rgba(255, 210, 120, 0.16);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 36;
+    }
+    #cat-dialogue-box.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .cat-dlg-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .cat-dlg-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #ffd87d;
+    }
+    #cat-dialogue-status {
+      font-size: 11.5px;
+      color: #d9cbb8;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 3px 10px;
+      border-radius: 999px;
+      transition: all 0.3s ease;
+    }
+    #cat-dialogue-status.translated {
+      color: #ffe399;
+      background: rgba(255, 210, 100, 0.18);
+      border: 1px solid rgba(255, 216, 128, 0.45);
+    }
+    #cat-dialogue-text {
+      font-size: 18px;
+      line-height: 1.5;
+      color: #fff9ef;
+      min-height: 54px;
+      letter-spacing: 0.15px;
+    }
+    .cat-char {
+      display: inline;
+      transition: color 0.18s ease, text-shadow 0.18s ease;
+    }
+    .cat-char.meow-mode {
+      color: #f3cfa0;
+      font-style: italic;
+    }
+    .cat-char.morphing {
+      color: #ffe066;
+      font-weight: 800;
+      text-shadow: 0 0 12px rgba(255, 214, 90, 0.95);
+    }
+    .cat-char.decoded {
+      color: #ffffff;
+      font-style: normal;
+      font-weight: 600;
+    }
+    #btn-cat-go-kitchen {
+      margin-top: 14px;
+      width: 100%;
+      padding: 11px 18px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #c81d2f, #e87a24);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(200, 29, 47, 0.38);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #btn-cat-go-kitchen.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      #entry-hint {
+        bottom: calc(150px + var(--safe-bottom));
+        font-size: 11.5px;
+        padding: 7px 13px;
+      }
+      #btn-open-gift-cta, #btn-talk-cat-cta {
+        bottom: calc(148px + var(--safe-bottom));
+        font-size: 14px;
+        padding: 11px 20px;
+      }
+      #cat-dialogue-box { padding: 13px 15px 14px; border-radius: 18px; }
+      #cat-dialogue-text { font-size: 15px; line-height: 1.44; min-height: 48px; }
+      #btn-cat-go-kitchen { margin-top: 11px; min-height: 46px; font-size: 14px; }
+      #cat-call-beacon { font-size: 12.5px; padding: 7px 12px; gap: 6px; }
+      .xmas-card { padding: 18px 16px 16px; border-width: 3px; }
+      .xmas-card h2 { font-size: 22px; margin-bottom: 8px; }
+      .xmas-message { font-size: 13px; margin-bottom: 12px; }
+      .casto-voucher { padding: 12px 11px; margin-bottom: 13px; }
+      .casto-brand { font-size: 16px; }
+      .casto-offer { font-size: 13.5px; margin: 7px 0 6px; }
+      .casto-code { font-size: 13.5px; }
+      #btn-card-continue { min-height: 46px; font-size: 14.5px; }
+      #skyn-reveal-banner { padding: 13px 15px; }
+      .skyn-badge { font-size: 9.5px; letter-spacing: 0.7px; padding: 4px 10px; }
+      #skyn-reveal-banner h3 { font-size: 16.5px; }
+      #skyn-reveal-banner p { font-size: 12.5px; margin-bottom: 11px; }
+      #btn-skyn-continue { min-height: 46px; font-size: 13.5px; }
+      #vase-reveal-banner { padding: 12px 14px; }
+      #vase-reveal-banner h3 { font-size: 14.5px; }
+      #vase-reveal-banner p { font-size: 12px; margin-bottom: 9px; }
+      #btn-banner-explore { min-height: 40px; padding: 8px 18px; font-size: 13px; }
+      .comic-bubble {
+        font-size: 14px;
+        padding: 7px 13px;
+        border-width: 2.5px;
+        max-width: calc(100vw - 24px);
+        text-align: center;
+      }
+      .cb-1 { top: calc(64px + var(--safe-top)); left: 12px; }
+      .cb-2 { top: calc(114px + var(--safe-top)); right: 12px; }
+      .cb-3 {
+        bottom: calc(28px + var(--safe-bottom));
+        left: 50%;
+        width: max-content;
+        max-width: calc(100vw - 24px);
+        font-size: 15px;
+      }
+    }
+
+    /* Compact Landscape Phone Layout */
+    @media (max-height: 500px) {
+      #mobile-joystick {
+        width: 92px;
+        height: 92px;
+        bottom: calc(14px + var(--safe-bottom));
+        left: calc(14px + var(--safe-left));
+      }
+      #joystick-knob { width: 38px; height: 38px; }
+      #btn-open-gift-cta, #btn-talk-cat-cta { bottom: calc(18px + var(--safe-bottom)); }
+      .welcome-card { padding: 16px 18px; max-width: 440px; }
+      .welcome-card h1 { font-size: 22px; margin-bottom: 6px; }
+      .welcome-sub { font-size: 12.5px; margin-bottom: 10px; }
+      .welcome-tips { padding: 8px 12px; margin-bottom: 12px; gap: 4px; font-size: 11.5px; }
+      #cat-dialogue-box { padding: 10px 14px; bottom: calc(10px + var(--safe-bottom)); }
+      #cat-dialogue-text { font-size: 14px; min-height: 36px; }
+      #btn-cat-go-kitchen { margin-top: 8px; padding: 9px 14px; min-height: 40px; }
+      #skyn-reveal-banner, #vase-reveal-banner { padding: 10px 14px; bottom: calc(10px + var(--safe-bottom)); }
+      #skyn-reveal-banner p, #vase-reveal-banner p { margin-bottom: 7px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="player-crosshair"></div>
+
+  <!-- Welcome / Loading Overlay (also unlocks iOS/Android WebAudio on tap) -->
+  <div id="welcome-overlay" role="dialog" aria-modal="true">
+    <div class="welcome-card">
+      <div class="welcome-badge">🎄 Noël à Lille · Visite 3D</div>
+      <h1>Joyeux Noël Caro !</h1>
+      <p class="welcome-sub">Entre dans ton appartement en 3D et explore un peu… quelqu'un a un message pour toi.</p>
+      <div class="welcome-tips" id="welcome-tips">
+        <span>🕹️ <strong>Déplacement</strong> : joystick en bas à gauche</span>
+        <span>👆 <strong>Regarder</strong> : glisse ton doigt sur l'écran</span>
+        <span>🔊 <strong>Son conseillé</strong> : monte un peu le volume</span>
+      </div>
+      <button id="btn-enter-app" disabled>Préparation de l'appartement…</button>
+    </div>
+  </div>
+
+  <!-- Top-Right Sound Toggle -->
+  <button id="btn-sound-toggle" aria-label="Couper ou activer le son" title="Son">🔊</button>
+
+  <div id="entry-hint">ZQSD / Flèches + glisser pour explorer l'appartement</div>
+
+  <!-- Visible Bedroom Cat Call Beacon -->
+  <div id="cat-call-beacon" aria-live="polite">
+    <span id="cat-call-arrow">◀</span>
+    <span>« Meow ! Meow ! »</span>
+    <span class="beacon-room">Chambre</span>
+  </div>
+
+  <!-- Virtual Thumb Joystick (mobile/touch only) -->
+  <div id="mobile-joystick" aria-label="Déplacement">
+    <span class="joy-dir up">▲</span>
+    <span class="joy-dir down">▼</span>
+    <span class="joy-dir left">◀</span>
+    <span class="joy-dir right">▶</span>
+    <div id="joystick-knob"></div>
+  </div>
+
+  <!-- Contextual Prompt when near bedroom cat -->
+  <button id="btn-talk-cat-cta">🐾 Écouter le chat</button>
+
+  <!-- Contextual Gift Prompt when near kitchen counter -->
+  <button id="btn-open-gift-cta">🎁 Ouvrir le cadeau</button>
+
+  <!-- Cat Meow-to-French Morphing Dialogue -->
+  <div id="cat-dialogue-box" role="dialog" aria-live="polite">
+    <div class="cat-dlg-header">
+      <span class="cat-dlg-name">🐾 Ton chat</span>
+      <span id="cat-dialogue-status">🐾 Traduction féline en cours…</span>
+    </div>
+    <div id="cat-dialogue-text"></div>
+    <button id="btn-cat-go-kitchen">Aller voir dans la cuisine →</button>
+  </div>
+
+  <!-- Christmas Card Modal with Castorama Promo Troll for Caro -->
+  <div id="christmas-card-modal" role="dialog" aria-modal="true">
+    <div class="xmas-card">
+      <div class="xmas-top-ribbon">✨ Carte de Noël Spéciale ✨</div>
+      <h2>Joyeux Noël Caro ! 🎄</h2>
+      <p class="xmas-message">
+        Ma petite <strong>Caro</strong>, merci de rendre chaque journée aussi douce, drôle et lumineuse
+        (même sous la pluie du Nord !). Pour te gâter comme tu le mérites cette année,
+        j'ai choisi un cadeau vraiment unique, pensé rien que pour toi…
+      </p>
+
+      <div class="casto-voucher">
+        <div class="casto-brand">🔨 CASTORAMA</div>
+        <div class="casto-sub">BON CADEAU EXCLUSIF • SPÉCIAL NOËL LILLE</div>
+        <div class="casto-offer">-15 % sur tout le rayon Visserie, Joint Silicone &amp; Perceuses !</div>
+        <div class="casto-code-row">
+          <span class="casto-code">NOEL-CARO-CASTO2026</span>
+          <button id="btn-copy-casto">Copier</button>
+        </div>
+        <div class="casto-fineprint">Valable aussi sur les chevilles Molly, le parquet beige et les poutres de 4 mètres.</div>
+      </div>
+
+      <button id="btn-card-continue">Ouvrir la suite du cadeau... 👀</button>
+    </div>
+  </div>
+
+  <!-- Laughing Poop Comic Overlay -->
+  <div id="poop-laugh-overlay">
+    <div class="comic-bubble cb-1" id="poop-bubble-1">HAHAHA !! 😂</div>
+    <div class="comic-bubble cb-2" id="poop-bubble-2">TU Y AS CRU ?! 🤣</div>
+    <div class="comic-bubble cb-3" id="poop-bubble-3">💩 PAS CASTORAMA CARO !! 💩</div>
+  </div>
+
+  <!-- SKYN Elite Fake-Out #2 Banner -->
+  <div id="skyn-reveal-banner" role="dialog" aria-live="polite">
+    <div class="skyn-badge">✨ Ok, fini les blagues · Le VRAI cadeau ✨</div>
+    <h3>MANIX SKYN ELITE · Lot de 10</h3>
+    <p>Ultra-fins, ultra-doux &amp; sans latex… Pour des soirées de Noël inoubliables à Lille 😏</p>
+    <button id="btn-skyn-continue">Attends… c'est vraiment ça ?! 😳</button>
+  </div>
+
+  <!-- Golden Flash Overlay -->
+  <div id="reveal-flash"></div>
+
+  <!-- Hero Vase Reveal Banner -->
+  <div id="vase-reveal-banner">
+    <h3>✨ Promis, c'est le VRAI cadeau : Vase Goldfish (DOIY) ✨</h3>
+    <p>Fini Castorama, fini les SKYN ! Tu peux tourner autour du vase ou continuer à visiter l'appartement.</p>
+    <button id="btn-banner-explore">Continuer la visite</button>
+  </div>
+
+  <!-- Local Three.js (100% offline, works on PC & Mobile) -->
+  <script src="lib/three.min.js"></script>
+  <script src="lib/OrbitControls.js"></script>
+  <script src="lib/RoomEnvironment.js"></script>
+
+  <!-- Project modules -->
+  <script src="js/mobile_audio.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/architecture.js"></script>
+  <script src="js/goldfish_vase.js"></script>
+  <script src="js/skyn_box.js"></script>
+  <script src="js/props.js"></script>
+  <script src="js/surprise.js"></script>
+  <script src="js/cat.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
