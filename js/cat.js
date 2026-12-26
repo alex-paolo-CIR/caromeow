@@ -3,90 +3,95 @@
 // exact white body / brown-tabby head / dark-charcoal lower-back saddle & bottlebrush tail,
 // Visible Bedroom Calling Beacon & Meow-to-French Letter Morphing Dialogue
 window.AppCat = (function () {
-  // =========================================================================
-  // 1. REALISTIC FELINE MEOW SYNTHESIZER (Web Audio, 100% offline, iOS-safe)
-  // =========================================================================
-  let fallbackAudioCtx = null;
-  function getAudio() {
-    if (window.AppAudio) return window.AppAudio.getContext();
-    try {
-      if (!fallbackAudioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) fallbackAudioCtx = new AC();
-      }
-      if (fallbackAudioCtx && fallbackAudioCtx.state === 'suspended') fallbackAudioCtx.resume();
-    } catch (e) {}
-    return fallbackAudioCtx;
-  }
+  // Cat Meows 7x, Kinoton (CC0). In/out points include the soft onset and tail.
+  // Keep the original pitch, and balance the takes by their recorded level.
+  const calls = [
+    { start: 0.36, end: 1.14, gain: 0.78 },
+    { start: 2.15, end: 2.88, gain: 0.97 },
+    { start: 4.02, end: 4.84, gain: 1.14 },
+    { start: 5.87, end: 6.85, gain: 1.10 },
+    { start: 7.81, end: 8.82, gain: 1.18 },
+    { start: 9.75, end: 10.70, gain: 1.06 },
+    { start: 11.65, end: 12.41, gain: 1.08 }
+  ];
 
-  function playMeow(delay = 0, pitchScale = 1.0, dur = 0.46, vol = 0.14) {
-    const ctx = getAudio();
-    if (!ctx) return;
-    const t0 = ctx.currentTime + delay;
+  function createCatVoice(camera, position) {
+    const direction = new THREE.Vector3();
+    const right = new THREE.Vector3();
+    let active = null;
+    let last = -1;
+    let remaining = [];
 
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    osc1.type = 'sawtooth';
-    osc2.type = 'triangle';
+    function chooseCall(short) {
+      // Draw without replacement. During dialogue leave room for the second meow.
+      if (!remaining.length) remaining = calls.map((_, i) => i);
+      const pool = remaining.filter(i => i !== last && (!short || calls[i].end - calls[i].start < .83));
+      const options = pool.length ? pool : remaining.filter(i => i !== last);
+      const pick = options[Math.floor(Math.random() * options.length)];
+      remaining.splice(remaining.indexOf(pick), 1);
+      last = pick;
+      return calls[pick];
+    }
 
-    const fStart = 490 * pitchScale;
-    const fPeak = 740 * pitchScale;
-    const fEnd = 415 * pitchScale;
+    function place(voice) {
+      const { ctx, level, pan, filter, take } = voice;
+      direction.subVectors(position, camera.position);
+      direction.y += .30;
+      const far = THREE.MathUtils.smoothstep(direction.length(), 1, 8);
+      right.setFromMatrixColumn(camera.matrixWorld, 0);
+      const side = direction.normalize().dot(right);
+      const now = ctx.currentTime;
+      level.gain.setTargetAtTime(take.gain * (1 - .50 * far), now, .025);
+      filter.frequency.setTargetAtTime(14500 - 10800 * far, now, .04);
+      if (pan) pan.pan.setTargetAtTime(.68 * side, now, .035);
+    }
 
-    osc1.frequency.setValueAtTime(fStart, t0);
-    osc1.frequency.exponentialRampToValueAtTime(fPeak, t0 + dur * 0.34);
-    osc1.frequency.exponentialRampToValueAtTime(fPeak * 0.94, t0 + dur * 0.62);
-    osc1.frequency.exponentialRampToValueAtTime(fEnd, t0 + dur);
+    function play(short = false) {
+      const buffer = AppAudio.getClip('meows');
+      if (!buffer) return false;
+      const ctx = AppAudio.output().context;
+      if (active && ctx.currentTime < active.until + .085) return false;
+      const take = chooseCall(short);
+      const source = ctx.createBufferSource();
+      const level = ctx.createGain();
+      level.gain.value = 0;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.value = -.5;
+      const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      source.buffer = buffer;
+      source.connect(filter);
+      filter.connect(level);
+      if (pan) {
+        level.connect(pan);
+        pan.connect(AppAudio.output());
+      } else level.connect(AppAudio.output());
+      const start = ctx.currentTime;
+      const duration = take.end - take.start;
+      active = { ctx, take, level, pan, filter, start, until: start + duration, buffer };
+      place(active);
+      // The master gain handles mute, so the mouth still moves in silent mode.
+      source.start(start, take.start, duration);
+      return true;
+    }
 
-    osc2.frequency.setValueAtTime(fStart * 0.5, t0);
-    osc2.frequency.exponentialRampToValueAtTime(fPeak * 0.5, t0 + dur * 0.34);
-    osc2.frequency.exponentialRampToValueAtTime(fEnd * 0.5, t0 + dur);
+    function mouth() {
+      if (!active || active.ctx.currentTime >= active.until) return 0;
+      place(active);
+      const { ctx, buffer, start, take } = active;
+      const samples = buffer.getChannelData(0);
+      const index = Math.floor((take.start + ctx.currentTime - start) * buffer.sampleRate);
+      const radius = Math.round(.032 * buffer.sampleRate);
+      let energy = 0;
+      for (let i = index - radius; i < index + radius; i += 4) energy += samples[i] ** 2;
+      return Math.min(1, Math.sqrt(energy * 2 / radius) * take.gain * 10);
+    }
 
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    lfo.frequency.value = 6.8;
-    lfoGain.gain.value = 12 * pitchScale;
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc1.frequency);
-
-    const formant = ctx.createBiquadFilter();
-    formant.type = 'bandpass';
-    formant.Q.value = 3.2;
-    formant.frequency.setValueAtTime(680 * pitchScale, t0);
-    formant.frequency.exponentialRampToValueAtTime(1650 * pitchScale, t0 + dur * 0.28);
-    formant.frequency.exponentialRampToValueAtTime(1120 * pitchScale, t0 + dur * 0.68);
-    formant.frequency.exponentialRampToValueAtTime(540 * pitchScale, t0 + dur);
-
-    const lowpass = ctx.createBiquadFilter();
-    lowpass.type = 'lowpass';
-    lowpass.frequency.value = 2800;
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0008, t0);
-    gain.gain.linearRampToValueAtTime(vol, t0 + dur * 0.16);
-    gain.gain.setValueAtTime(vol * 0.92, t0 + dur * 0.58);
-    gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
-
-    const mix2 = ctx.createGain();
-    mix2.gain.value = 0.45;
-
-    osc1.connect(formant);
-    osc2.connect(mix2);
-    mix2.connect(formant);
-    formant.connect(lowpass);
-    lowpass.connect(gain);
-    gain.connect(window.AppAudio ? AppAudio.output() : ctx.destination);
-
-    osc1.start(t0);
-    osc2.start(t0);
-    lfo.start(t0);
-    osc1.stop(t0 + dur + 0.04);
-    osc2.stop(t0 + dur + 0.04);
-    lfo.stop(t0 + dur + 0.04);
+    return { play, mouth };
   }
 
   function playMagicTranslateChime() {
-    const ctx = getAudio();
+    const ctx = AppAudio.getContext();
     if (!ctx) return;
     const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98];
     notes.forEach((f, i) => {
@@ -99,7 +104,7 @@ window.AppCat = (function () {
       g.gain.linearRampToValueAtTime(0.07, t0 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
       osc.connect(g);
-      g.connect(window.AppAudio ? AppAudio.output() : ctx.destination);
+      g.connect(AppAudio.output());
       osc.start(t0);
       osc.stop(t0 + 0.45);
     });
@@ -1499,17 +1504,15 @@ window.AppCat = (function () {
     let exploreTimer = 0;
     let totalWalked = 0;
     let lastPlayerPos = null;
-    let callTimer = 0;
-    let lastMeowSoundTime = -10;
+    const voice = createCatVoice(camera, catPos);
+    let nextCallAt = 0;
 
     let talkStartMs = 0;
     let charSpans = [];
     const morphSource = buildMeowSource(TARGET_SENTENCE);
     let morphDone = false;
-    let didPlayMorphMeow2 = false;
-    let didPlayMorphMeow3 = false;
+    let dialogueCalls = 0;
     let didPlayDecodeChime = false;
-    let talkMeowAnim = 0;
 
     let nextBlinkAt = 3.1;
     let blinkProgress = -1;
@@ -1526,28 +1529,21 @@ window.AppCat = (function () {
     function triggerCalling() {
       if (state !== 'WAITING') return;
       state = 'CALLING';
-      callTimer = 0;
-      lastMeowSoundTime = 0;
-      playMeow(0.05, 1.06, 0.44, 0.14);
-      playMeow(0.62, 0.96, 0.52, 0.13);
-      talkMeowAnim = 1.1;
+      nextCallAt = performance.now();
       if (callbacks && callbacks.onStartCalling) callbacks.onStartCalling();
     }
 
     function startDialogue() {
       if (state === 'TALKING') return;
       if (state === 'DONE') {
-        playMeow(0, 1.08, 0.42, 0.12);
-        talkMeowAnim = 0.65;
+        voice.play();
         return;
       }
       state = 'TALKING';
       talkStartMs = performance.now();
       morphDone = false;
-      didPlayMorphMeow2 = false;
-      didPlayMorphMeow3 = false;
+      dialogueCalls = 0;
       didPlayDecodeChime = false;
-      talkMeowAnim = 2.0;
 
       if (callBeaconEl) callBeaconEl.classList.remove('visible');
       if (talkCtaBtn) talkCtaBtn.classList.remove('visible');
@@ -1565,8 +1561,6 @@ window.AppCat = (function () {
       }
       if (dialogueContinueBtn) dialogueContinueBtn.classList.remove('visible');
       if (dialogueBox) dialogueBox.classList.add('open');
-
-      playMeow(0.05, 1.05, 0.40, 0.15);
 
       if (callbacks && callbacks.focusCat) {
         callbacks.focusCat(catPos);
@@ -1678,13 +1672,6 @@ window.AppCat = (function () {
       }
 
       if (state === 'CALLING') {
-        callTimer += dt;
-        if (callTimer - lastMeowSoundTime > 5.2) {
-          lastMeowSoundTime = callTimer;
-          playMeow(0, 1.02 + (Math.random() - 0.5) * 0.08, 0.45, 0.13);
-          talkMeowAnim = 0.75;
-        }
-
         if (playerPos) {
           const dist = Math.hypot(playerPos.x - catPos.x, playerPos.z - catPos.z);
           if (talkCtaBtn) {
@@ -1694,6 +1681,9 @@ window.AppCat = (function () {
             startDialogue();
           }
         }
+        if (state === 'CALLING' && performance.now() >= nextCallAt && voice.play()) {
+          nextCallAt = performance.now() + 4600 + Math.random() * 2400;
+        }
       } else if (talkCtaBtn) {
         talkCtaBtn.classList.remove('visible');
       }
@@ -1701,16 +1691,9 @@ window.AppCat = (function () {
       if (state === 'TALKING') {
         const t = (performance.now() - talkStartMs) / 1000;
 
-        if (t > 0.52 && !didPlayMorphMeow2) {
-          didPlayMorphMeow2 = true;
-          playMeow(0, 1.14, 0.36, 0.15);
-          talkMeowAnim = 0.75;
-        }
-        if (t > 1.02 && !didPlayMorphMeow3) {
-          didPlayMorphMeow3 = true;
-          playMeow(0, 0.94, 0.48, 0.15);
-          talkMeowAnim = 0.85;
-        }
+        // If a call is still sounding as the player arrives, let it finish.
+        if (dialogueCalls === 0 && t < .92 && voice.play(true)) dialogueCalls++;
+        if (dialogueCalls === 1 && t >= .94 && t < 1.18 && voice.play(true)) dialogueCalls++;
 
         const morphStart = 1.65;
         const morphDuration = 3.15;
@@ -1798,15 +1781,9 @@ window.AppCat = (function () {
       head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, targetHeadPitch, Math.min(1, dt * 4.0));
       head.rotation.z = THREE.MathUtils.lerp(head.rotation.z, targetHeadRoll, Math.min(1, dt * 3.5));
 
-      if (talkMeowAnim > 0) {
-        talkMeowAnim = Math.max(0, talkMeowAnim - dt);
-        const open = Math.abs(Math.sin(elapsed * 13));
-        jaw.rotation.x = 0.22 * open;
-        mouthInner.visible = open > 0.22;
-      } else {
-        jaw.rotation.x = THREE.MathUtils.lerp(jaw.rotation.x, 0, Math.min(1, dt * 10));
-        mouthInner.visible = false;
-      }
+      const opening = voice.mouth();
+      jaw.rotation.x = THREE.MathUtils.lerp(jaw.rotation.x, .22 * opening, 1 - Math.exp(-32 * dt));
+      mouthInner.visible = jaw.rotation.x > .035;
 
       if (elapsed > nextBlinkAt && blinkProgress < 0) {
         blinkProgress = 0;

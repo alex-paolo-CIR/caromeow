@@ -29,14 +29,14 @@
   let sharedCtx = null;
   let output;
   const clips = new Map();
-  const names = ['confused-huh', 'deep-boom-blast', 'fart-blast', 'dorky-laugh', 'metal-pipe-clang'];
+  const names = ['meows', 'confused-huh', 'deep-boom-blast', 'fart-blast', 'dorky-laugh', 'metal-pipe-clang'];
   function preload(ctx) {
     for (const name of names) {
       fetch('assets/' + name + '.mp3')
         .then(res => res.arrayBuffer())
         .then(bytes => ctx.decodeAudioData(bytes))
         .then(buffer => clips.set(name, buffer))
-        .catch(() => {}); // The synth still works on file:// or when a clip can't load.
+        .catch(() => {}); // A failed download must not block other clips.
     }
   }
 
@@ -127,6 +127,7 @@
 
   window.AppAudio = {
     play,
+    getClip: name => clips.get(name),
     output: () => output,
     unlock: unlock,
     getContext: getContext,
