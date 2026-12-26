@@ -158,13 +158,16 @@
     { minX: 4.22, maxX: 4.46, minZ: 1.04, maxZ: 3.85 }, // Bathroom West wall (doorway z=0.15..1.04 is OPEN!)
     { minX: 6.00, maxX: 6.62, minZ: 0.0, maxZ: 3.85 },  // Bathroom East wall / kitchen sink strip
     { minX: 7.18, maxX: 7.98, minZ: 0.92, maxZ: 3.85 }, // Kitchen plan de travail
-    { minX: 8.14, maxX: 9.78, minZ: 2.02, maxZ: 3.14 }, // Dining table
+    props.diningBounds,
     { minX: 0.0, maxX: 2.20, minZ: 1.50, maxZ: 3.30 },  // Double bed
-    { minX: 8.98, maxX: 11.3, minZ: 4.42, maxZ: 5.50 }  // Sofa
+    props.sofaBounds
   ];
 
   function canStandAt(x, z) {
     if (x < 0.32 || x > arch.DIMS.W - 0.32 || z < 0.32 || z > arch.DIMS.D - 0.28) return false;
+    for (const table of props.tables) {
+      if (Math.hypot(x-table.x, z-table.z) < table.r+.045) return false;
+    }
     for (let i = 0; i < obstacles.length; i++) {
       const o = obstacles[i];
       if (x > o.minX && x < o.maxX && z > o.minZ && z < o.maxZ) return false;

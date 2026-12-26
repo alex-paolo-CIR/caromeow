@@ -268,13 +268,13 @@ window.AppProps = (function () {
     }
 
     // =========================================================================
-    // 3. DINING TABLE ("table" — RIGHT IN THE MIDDLE NEXT TO KITCHEN!)
-    //    + HERO VASE GOLDFISH DOIY DEAD CENTER!
+    // 3. The short end of the dining table meets the cabinet under the oak lip.
     // =========================================================================
+    const pW = .65, pL = 2.86, pH = .91, cabinetX = 7.575, cabinetZ = 2.34;
     const tableGroup = new THREE.Group();
     tableGroup.name = 'DiningTable';
-    const tableX = 8.95, tableZ = 2.58; // Directly to the right of plan de travail (x=7.25..7.90)!
-    const tableW = 1.48, tableD = 0.96, tableH = 0.76;
+    const tableW = 1.48, tableD = .96, tableH = .76;
+    const tableX = cabinetX + (pW - .04)/2 + tableW/2, tableZ = cabinetZ;
     tableGroup.position.set(tableX, 0, tableZ);
 
     // Solid oak tabletop with chamfered apron
@@ -319,7 +319,7 @@ window.AppProps = (function () {
 
     propsGroup.add(tableGroup);
 
-    // Warm pendant light hanging from 4m ceiling directly above the Goldfish Vase & table!
+    // Warm pendant light hanging from 4m ceiling above the dining table.
     addPendantLamp(tableX, tableZ, 2.28, 0x24262b);
 
     // =========================================================================
@@ -352,10 +352,9 @@ window.AppProps = (function () {
     }
 
     // B) Long "plan de travail" peninsula (exact plan coords: x = 7.25..7.90, z = 0.91..3.77!)
-    const pW = 0.65, pL = 2.86, pH = 0.91;
-    addBox(pW - 0.04, pH - 0.045, pL - 0.04, 7.575, (pH - 0.045) / 2, 2.34, mats.sageKitchen, kitchenGroup);
+    addBox(pW - 0.04, pH - 0.045, pL - 0.04, cabinetX, (pH - 0.045) / 2, cabinetZ, mats.sageKitchen, kitchenGroup);
     // Thick warm butcher-block oak countertop overhanging slightly toward dining room
-    addBox(pW + 0.08, 0.048, pL + 0.04, 7.595, pH - 0.024, 2.34, mats.oak, kitchenGroup);
+    addBox(pW + 0.08, 0.048, pL + 0.04, cabinetX + .02, pH - 0.024, cabinetZ, mats.oak, kitchenGroup);
     // Brass cabinet handles on kitchen side
     for (let h = 0; h < 4; h++) {
       addBox(0.02, 0.14, 0.018, 7.25, 0.65, 1.25 + h * 0.68, mats.brass, kitchenGroup, false);
@@ -467,33 +466,70 @@ window.AppProps = (function () {
     propsGroup.add(mirrorGroup);
     interactables.push(mirrorGroup);
 
-    // C) "canapé" (Cozy 3-seater terracotta sofa in South-East corner, x=9.15..11.15, z=4.55..5.38!)
+    // Compact two-seater facing the dining area.
     const sofaGroup = new THREE.Group();
-    sofaGroup.position.set(10.12, 0, 4.94);
-    sofaGroup.rotation.y = Math.PI; // Facing North toward the living room & dining table
-    // Wooden feet
-    [[-0.92, -0.36], [0.92, -0.36], [-0.92, 0.36], [0.92, 0.36]].forEach(([fx, fz]) => {
-      addCyl(0.025, 0.018, 0.14, 10, fx, 0.07, fz, mats.darkWood, sofaGroup);
-    });
-    // Base frame, 3 plush seat cushions, backrest, wide armrests
-    addBox(2.04, 0.16, 0.88, 0, 0.22, 0, mats.sofaFabric, sofaGroup);
-    for (let s = -1; s <= 1; s++) {
-      addBox(0.60, 0.15, 0.72, s * 0.62, 0.37, 0.04, mats.sofaFabric, sofaGroup);
-      addBox(0.58, 0.42, 0.18, s * 0.62, 0.62, -0.28, mats.sofaFabric, sofaGroup);
-    }
-    addBox(2.04, 0.56, 0.14, 0, 0.56, -0.38, mats.sofaFabric, sofaGroup);
-    addBox(0.16, 0.44, 0.88, -0.96, 0.48, 0, mats.sofaFabric, sofaGroup);
-    addBox(0.16, 0.44, 0.88, 0.96, 0.48, 0, mats.sofaFabric, sofaGroup);
-    // Cozy throw pillows in cream, ochre & navy
-    const p1 = addBox(0.36, 0.34, 0.12, -0.68, 0.58, -0.14, mats.linenCream, sofaGroup);
-    p1.rotation.set(-0.2, 0.25, 0.12);
-    const p2 = addBox(0.34, 0.32, 0.12, 0.66, 0.58, -0.14, mats.linenOchre, sofaGroup);
-    p2.rotation.set(-0.22, -0.3, -0.1);
-    const p3 = addBox(0.32, 0.30, 0.11, 0.36, 0.56, -0.16, mats.linenNavy, sofaGroup);
-    p3.rotation.set(-0.18, -0.1, 0.06);
+    sofaGroup.name = 'Canape';
+    const sofaW = 1.84, sofaD = .84;
+    sofaGroup.position.set(10.12, 0, 4.96);
+    sofaGroup.rotation.y = Math.PI;
     propsGroup.add(sofaGroup);
 
-    // Woven Berber rug & low round oak coffee table in front of sofa
+    // Lp surfaces keep flat contact areas but round off the sides of each cushion.
+    // Analytic normals keep the six panels continuous at every edge.
+    const piping = new THREE.MeshStandardMaterial({ color:0x763018, roughness:.92 });
+    const fabric = mats.sofaFabric;
+    const frame = fabric.clone();
+    frame.color.multiplyScalar(.69);
+    function upholstered(w, h, d, x, y, z, material, power, seam) {
+      const geo = new THREE.BoxGeometry(2, 2, 2, 12, 12, 12);
+      const { position, normal } = geo.attributes;
+      const n = new THREE.Vector3();
+      const slope = v => Math.sign(v) * Math.pow(Math.abs(v), power - 1);
+      const radius = (a,b,c) => Math.pow(Math.abs(a)**power + Math.abs(b)**power + Math.abs(c)**power, -1/power);
+      for (let i=0; i<position.count; i++) {
+        const a=position.getX(i), b=position.getY(i), c=position.getZ(i);
+        const r=radius(a,b,c)*.5;
+        position.setXYZ(i, a*w*r, b*h*r, c*d*r);
+        n.set(slope(a)/w, slope(b)/h, slope(c)/d).normalize();
+        normal.setXYZ(i, n.x, n.y, n.z);
+      }
+      const cushion = new THREE.Mesh(geo, material);
+      cushion.position.set(x,y,z);
+      cushion.castShadow = cushion.receiveShadow = true;
+      sofaGroup.add(cushion);
+      if (seam) {
+        const points = [];
+        for (let i=0; i<64; i++) {
+          const angle=i*Math.PI/32, a=Math.cos(angle), b=Math.sin(angle);
+          const r=radius(a,b,0)*.5;
+          points.push(seam==='seat' ? new THREE.Vector3(w*a*r,0,d*b*r)
+                                    : new THREE.Vector3(w*a*r,h*b*r,0));
+        }
+        const curve=new THREE.CatmullRomCurve3(points,true);
+        cushion.add(new THREE.Mesh(new THREE.TubeGeometry(curve,80,.0026,5,true),piping));
+      }
+      return cushion;
+    }
+
+    upholstered(sofaW,.21,sofaD,0,.185,0,frame,5.5);
+    upholstered(1.78,.57,.17,0,.495,-.335,frame,4.5);
+    for (const side of [-1,1]) {
+      for (const end of [-1,1]) {
+        addCyl(.045,.033,.122,14,side*.73,.061,end*.29,mats.darkWood,sofaGroup);
+      }
+      upholstered(.238,.51,.82,side*.801,.422,.003,fabric,3.35);
+      upholstered(.699,.226,.706,side*.349,.358,.064,fabric,4.3,'seat');
+      const back = upholstered(.733,.505,.244,side*.36,.614,-.172,fabric,3.55,'back');
+      back.rotation.set(-.19, -side*.035, side*.018);
+    }
+    const p1 = upholstered(.365,.36,.175,-.518,.582,.066,mats.linenCream,2.85);
+    p1.rotation.set(-.32,.42,.20);
+    const p2 = upholstered(.375,.35,.17,.51,.586,.043,mats.linenOchre,2.85);
+    p2.rotation.set(-.29,-.32,-.21);
+    const p3 = upholstered(.338,.269,.148,.306,.558,.17,mats.linenNavy,2.75);
+    p3.rotation.set(-.32,-.15,.12);
+
+    // Woven Berber rug
     const rug1 = new THREE.Mesh(
       new THREE.BoxGeometry(2.35, 0.012, 1.65),
       new THREE.MeshStandardMaterial({ map: AppTextures.createRugTexture('berber'), roughness: 0.95 })
@@ -502,16 +538,146 @@ window.AppProps = (function () {
     rug1.receiveShadow = true;
     propsGroup.add(rug1);
 
-    const coffeeTable = new THREE.Group();
-    coffeeTable.position.set(10.05, 0, 3.92);
-    addCyl(0.38, 0.38, 0.032, 28, 0, 0.39, 0, mats.oak, coffeeTable);
-    for (let l = 0; l < 3; l++) {
-      const a = (l / 3) * Math.PI * 2;
-      addCyl(0.018, 0.014, 0.38, 8, Math.cos(a) * 0.24, 0.19, Math.sin(a) * 0.24, mats.iron, coffeeTable);
+    // The large tripod opens towards the small table. No crossbar blocks it.
+    const glass = new THREE.MeshPhysicalMaterial({
+      color:0x417574, roughness:.085, metalness:.22, clearcoat:1, clearcoatRoughness:.06,
+      transparent:true, opacity:.32, depthWrite:false, envMapIntensity:1.12
+    });
+    const glassEdge = new THREE.MeshStandardMaterial({
+      color:0x366865, metalness:.42, roughness:.13, transparent:true, opacity:.73,
+      depthWrite:false, side:THREE.DoubleSide
+    });
+    const bronze = new THREE.MeshStandardMaterial({ color:0x785538, roughness:.33, metalness:.86 });
+    const tables = [];
+    function ring(parent, radius, thickness, y, mat) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, thickness, 8, 72), mat);
+      rim.position.y = y;
+      rim.rotation.x = Math.PI/2;
+      parent.add(rim);
+      return rim;
     }
-    addBookStack(-0.08, 0.406, 0.04, 3, 0.4);
-    addCyl(0.035, 0.035, 0.075, 14, 0.14, 0.443, -0.06, mats.whiteCeramic, coffeeTable); // Scented candle
-    propsGroup.add(coffeeTable);
+    function glassTable(name,x,z,r,h,angle) {
+      const group = new THREE.Group();
+      group.name = name;
+      group.position.set(x,0,z);
+      propsGroup.add(group);
+      tables.push({x,z,r});
+      const top = addCyl(r,r,.014,72,0,h-.007,0,glass,group,false);
+      top.receiveShadow = false;
+      const edge = new THREE.Mesh(new THREE.CylinderGeometry(r,r,.012,72,1,true),glassEdge);
+      edge.position.y=h-.007;
+      group.add(edge);
+      ring(group,r-.001,.0016,h-.001,glassEdge);
+      ring(group,r*.85,.007,h-.021,bronze);
+      for (let i=0; i<3; i++) {
+        const a=angle+i*2*Math.PI/3, dx=r*.85*Math.cos(a), dz=r*.85*Math.sin(a);
+        addCyl(.012,.009,h-.033,12,dx,.012+(h-.033)/2,dz,bronze,group);
+        addCyl(.018,.014,.013,16,dx,h-.021,dz,mats.brass,group);
+        addCyl(.012,.012,.018,12,dx,.021,dz,mats.brass,group);
+      }
+      return group;
+    }
+    const tall = glassTable('Grande table en verre',10.32,3.85,.395,.435,.34);
+    const low = glassTable('Petite table en verre',9.97,3.725,.29,.315,-.48);
+
+    // Turned ceramic vessels with rolled lips and recessed dark openings.
+    const glaze = new THREE.MeshPhysicalMaterial({color:0xe9dcc3,roughness:.27,clearcoat:.6});
+    const indigo = new THREE.MeshStandardMaterial({color:0x162a63,roughness:.2});
+    const amber = new THREE.MeshPhysicalMaterial({color:0x97351a,roughness:.22,clearcoat:.85});
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = shadowCanvas.height = 64;
+    const ctx = shadowCanvas.getContext('2d');
+    const shade = ctx.createRadialGradient(32,32,0,32,32,32);
+    shade.addColorStop(0,'rgba(40,25,15,.55)');
+    shade.addColorStop(.55,'rgba(40,25,15,.25)');
+    shade.addColorStop(1,'rgba(40,25,15,0)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0,0,64,64);
+    const contact = new THREE.MeshBasicMaterial({
+      map:new THREE.CanvasTexture(shadowCanvas), transparent:true, depthWrite:false, toneMapped:false
+    });
+    function vase(parent,x,y,z,profile,mat,flutes) {
+      const group = new THREE.Group();
+      group.position.set(x,y,z);
+      parent.add(group);
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(.21,.21),contact);
+      shadow.rotation.x = -Math.PI/2;
+      shadow.position.y = .0005;
+      shadow.renderOrder = 1;
+      group.add(shadow);
+      const points=profile.map(([r,h])=>new THREE.Vector2(r,h));
+      const geo=new THREE.LatheGeometry(points,80);
+      if (flutes) {
+        const pos=geo.attributes.position;
+        for (let i=0; i<pos.count; i++) {
+          const amp=1+.033*Math.cos(16*Math.atan2(pos.getX(i),pos.getZ(i)));
+          pos.setXYZ(i,pos.getX(i)*amp,pos.getY(i),pos.getZ(i)*amp);
+        }
+        geo.computeVertexNormals();
+      }
+      const pot=new THREE.Mesh(geo,mat);
+      pot.castShadow=pot.receiveShadow=true;
+      group.add(pot);
+      const inner=points[points.length-1];
+      addCyl(inner.x,inner.x,.002,32,0,inner.y,0,mats.soil,group,false);
+      return group;
+    }
+    const jug = vase(tall,.046,.435,.012,[
+      [0,0],[.056,0],[.058,.009],[.057,.017],[.076,.042],[.083,.075],
+      [.082,.115],[.073,.143],[.046,.171],[.034,.19],[.034,.225],[.039,.228],
+      [.039,.235],[.028,.235],[.027,.206]
+    ],glaze,false);
+    ring(jug,.034,.0028,.222,indigo);
+    ring(jug,.0827,.003,.091,indigo);
+    ring(jug,.0826,.0016,.10,indigo);
+    ring(jug,.0823,.0016,.111,indigo);
+    const bud = vase(low,-.144,.315,-.04,[
+      [0,0],[.044,0],[.05,.006],[.065,.017],[.074,.042],[.076,.067],
+      [.069,.09],[.05,.11],[.024,.121],[.022,.135],[.025,.143],[.017,.143],[.016,.122]
+    ],amber,true);
+
+    // A few eucalyptus stems and a pair of small cream flowers.
+    const leafGeo = new THREE.SphereGeometry(1,10,7);
+    const eucalyptus = new THREE.MeshStandardMaterial({color:0x294e3e, roughness:.8});
+    const pollen = new THREE.MeshStandardMaterial({color:0xd77912,roughness:.85});
+    function stem(parent,base,dx,dy,dz,bloom) {
+      const end=new THREE.Vector3(dx,base+dy,dz);
+      const curve=new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0,base-.024,0), new THREE.Vector3(dx*.1,base+dy*.57,dz*.26), end
+      );
+      parent.add(new THREE.Mesh(new THREE.TubeGeometry(curve,12,.0019,5,false),eucalyptus));
+      if (bloom) {
+        const flower=new THREE.Group();
+        flower.position.copy(end);
+        flower.rotation.set(.34,0,dx>0?-.5:.45);
+        parent.add(flower);
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;
+          const petal=new THREE.Mesh(leafGeo,mats.linenCream);
+          petal.scale.set(.008,.003,.015);
+          petal.position.set(.014*Math.sin(a),0,.014*Math.cos(a));
+          petal.rotation.set(-.27,a,0,'YXZ');
+          flower.add(petal);
+        }
+        addCyl(.009,.011,.009,14,0,.005,0,pollen,flower);
+      } else {
+        for(let i=0;i<9;i++){
+          const t=.28+.087*i, a=i*2.39+dx*15;
+          const leaf=new THREE.Mesh(leafGeo,i%3 ? eucalyptus : mats.foliageLight);
+          const len=.033-.014*t;
+          leaf.scale.set(len*.62,.0023,len);
+          leaf.position.copy(curve.getPoint(t));
+          leaf.rotation.set(-.45-.38*t,a,.25,'YXZ');
+          leaf.translateZ(len*.91);
+          parent.add(leaf);
+        }
+      }
+    }
+    stem(jug,.235,-.137,.202,-.044,false);
+    stem(jug,.235,.06,.30,-.025,false);
+    stem(jug,.235,.133,.16,.08,false);
+    stem(bud,.143,-.04,.114,.018,true);
+    stem(bud,.143,.044,.073,-.015,true);
 
     // Vintage brass floor lamp beside sofa (x=8.72, z=5.08)
     const floorLamp = new THREE.Group();
@@ -662,7 +828,7 @@ window.AppProps = (function () {
     // 9. SCATTERED PEPPER SPRAY CANISTERS EVERYWHERE! (15 canisters!)
     // =========================================================================
     // 1-2. On the dining table next to the Goldfish Vase (spaced neatly outside the gift box!)
-    placePepperSpray(tableX - 0.34, tableH + 0.004, tableZ + 0.14, 'black', 'Table à manger (près du vase Goldfish)', { ry: 0.6 });
+    placePepperSpray(tableX - 0.49, tableH + 0.004, tableZ + 0.10, 'black', 'Table à manger (près de la tasse)', { ry: 0.6 });
     placePepperSpray(tableX + 0.32, tableH + 0.022, tableZ + 0.24, 'red', 'Table à manger (couchée)', { rx: Math.PI / 2, rz: 0.75, scale: 0.92 });
 
     // 3. Kitchen plan de travail (near coffee machine)
@@ -681,10 +847,10 @@ window.AppProps = (function () {
     placePepperSpray(9.82, 0.905, 0.05, 'red', 'Rebord fenêtre salon', { ry: -0.4 });
 
     // 8. Living room coffee table in front of the sofa
-    placePepperSpray(10.22, 0.408, 3.98, 'black', 'Table basse devant le canapé', { ry: 2.3 });
+    placePepperSpray(10.17, .435, 4.01, 'black', 'Table basse devant le canapé', { ry: 2.3 });
 
     // 9. On the sofa armrest (ready for Netflix & Défense!)
-    placePepperSpray(9.16, 0.70, 4.92, 'silver', 'Accoudoir du canapé', { ry: -0.5, scale: 0.88 });
+    placePepperSpray(9.319, .677, 4.96, 'silver', 'Accoudoir du canapé', { ry: -0.5, scale: 0.88 });
 
     // 10. Entryway shelf directly across from front door (prime defense spot!)
     placePepperSpray(6.62, 0.906, 4.55, 'black', 'Console entrée (face porte)', { ry: 0.1, scale: 1.08 });
@@ -711,6 +877,9 @@ window.AppProps = (function () {
       pepperSprays,
       pepperRingHighlightMat,
       interactables,
+      tables,
+      diningBounds: {minX:tableX-tableW/2-.06, maxX:tableX+tableW/2+.06, minZ:tableZ-tableD/2-.07, maxZ:tableZ+tableD/2+.07},
+      sofaBounds: {minX:sofaGroup.position.x-sofaW/2-.06, maxX:sofaGroup.position.x+sofaW/2+.06, minZ:sofaGroup.position.z-sofaD/2-.06, maxZ:sofaGroup.position.z+sofaD/2+.06},
       tablePos: new THREE.Vector3(tableX, tableH, tableZ),
       giftPos
     };
