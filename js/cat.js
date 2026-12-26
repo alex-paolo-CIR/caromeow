@@ -75,7 +75,7 @@ window.AppCat = (function () {
     mix2.connect(formant);
     formant.connect(lowpass);
     lowpass.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(window.AppAudio ? AppAudio.output() : ctx.destination);
 
     osc1.start(t0);
     osc2.start(t0);
@@ -99,7 +99,7 @@ window.AppCat = (function () {
       g.gain.linearRampToValueAtTime(0.07, t0 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(window.AppAudio ? AppAudio.output() : ctx.destination);
       osc.start(t0);
       osc.stop(t0 + 0.45);
     });
@@ -1521,14 +1521,13 @@ window.AppCat = (function () {
     const talkCtaBtn = document.getElementById('btn-talk-cat-cta');
     const dialogueBox = document.getElementById('cat-dialogue-box');
     const dialogueTextEl = document.getElementById('cat-dialogue-text');
-    const dialogueStatusEl = document.getElementById('cat-dialogue-status');
     const dialogueContinueBtn = document.getElementById('btn-cat-go-kitchen');
 
     function triggerCalling() {
       if (state !== 'WAITING') return;
       state = 'CALLING';
       callTimer = 0;
-      lastMeowSoundTime = -10;
+      lastMeowSoundTime = 0;
       playMeow(0.05, 1.06, 0.44, 0.14);
       playMeow(0.62, 0.96, 0.52, 0.13);
       talkMeowAnim = 1.1;
@@ -1563,10 +1562,6 @@ window.AppCat = (function () {
           dialogueTextEl.appendChild(sp);
           charSpans.push(sp);
         }
-      }
-      if (dialogueStatusEl) {
-        dialogueStatusEl.textContent = '🐾 Traduction féline en cours…';
-        dialogueStatusEl.classList.remove('translated');
       }
       if (dialogueContinueBtn) dialogueContinueBtn.classList.remove('visible');
       if (dialogueBox) dialogueBox.classList.add('open');
@@ -1617,7 +1612,7 @@ window.AppCat = (function () {
       const sy = (-projected.y * 0.5 + 0.5) * h;
 
       const isMob = !!(window.AppMobile && window.AppMobile.isMobile);
-      const halfW = Math.min(w * 0.44, Math.max(112, (callBeaconEl.offsetWidth || 220) / 2 + 14));
+      const halfW = Math.min(w * 0.44, Math.max(68, (callBeaconEl.offsetWidth || 110) / 2 + 14));
       const marginTop = isMob ? 68 : 52;
       const marginBottom = isMob ? 162 : 110;
       const onScreen =
@@ -1633,7 +1628,7 @@ window.AppCat = (function () {
         callBeaconEl.style.left = `${sx}px`;
         callBeaconEl.style.top = `${Math.max(marginTop, sy)}px`;
         callBeaconEl.classList.remove('offscreen');
-        if (callArrowEl) callArrowEl.textContent = '🐾';
+        if (callArrowEl) callArrowEl.textContent = '';
       } else {
         let dx = sx - w * 0.5;
         let dy = sy - h * 0.5;
@@ -1659,9 +1654,9 @@ window.AppCat = (function () {
         callBeaconEl.classList.add('offscreen');
         if (callArrowEl) {
           if (Math.abs(cosA) > Math.abs(sinA)) {
-            callArrowEl.textContent = cosA < 0 ? '◀' : '▶';
+            callArrowEl.textContent = cosA < 0 ? '←' : '→';
           } else {
-            callArrowEl.textContent = sinA < 0 ? '▲' : '▼';
+            callArrowEl.textContent = sinA < 0 ? '↑' : '↓';
           }
         }
       }
@@ -1760,10 +1755,6 @@ window.AppCat = (function () {
                 charSpans[i].classList.add('decoded');
                 charSpans[i].textContent = TARGET_SENTENCE[i];
               }
-            }
-            if (dialogueStatusEl) {
-              dialogueStatusEl.textContent = '✨ Quelque chose vient d’apparaître dans la cuisine !';
-              dialogueStatusEl.classList.add('translated');
             }
             if (dialogueContinueBtn) dialogueContinueBtn.classList.add('visible');
             if (callbacks && callbacks.onDialogueComplete) {

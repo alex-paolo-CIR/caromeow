@@ -27,6 +27,40 @@
 
   // Single shared AudioContext across Cat & Surprise modules (required for reliable iOS Safari sound!)
   let sharedCtx = null;
+  let output;
+  const clips = new Map();
+  const names = ['confused-huh', 'deep-boom-blast', 'fart-blast', 'dorky-laugh', 'metal-pipe-clang'];
+  function preload(ctx) {
+    for (const name of names) {
+      fetch('assets/' + name + '.mp3')
+        .then(res => res.arrayBuffer())
+        .then(bytes => ctx.decodeAudioData(bytes))
+        .then(buffer => clips.set(name, buffer))
+        .catch(() => {}); // The synth still works on file:// or when a clip can't load.
+    }
+  }
+
+  // Offsets and lengths refer to the original recording, before pitching.
+  function play(name, volume, offset=0, length=Infinity, rate=1, delay=0) {
+    const buffer=clips.get(name);
+    if (!buffer || muted) return false;
+    const ctx=getContext();
+    if (!ctx) return false;
+    const src=ctx.createBufferSource(), gain=ctx.createGain();
+    src.buffer=buffer;
+    src.playbackRate.value=rate;
+    const start=ctx.currentTime+delay;
+    const duration=Math.min(length,buffer.duration-offset)/rate;
+    gain.gain.setValueAtTime(0,start);
+    gain.gain.linearRampToValueAtTime(volume,start+.007);
+    gain.gain.setValueAtTime(volume,start+duration*.76);
+    gain.gain.linearRampToValueAtTime(0,start+duration);
+    src.connect(gain);
+    gain.connect(output);
+    src.start(start,offset);
+    src.stop(start+duration);
+    return true;
+  }
   let muted = false;
   let unlocked = false;
 
@@ -34,7 +68,13 @@
     try {
       if (!sharedCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) sharedCtx = new AC();
+        if (AC) {
+          sharedCtx = new AC();
+          output = sharedCtx.createGain();
+          output.gain.value = muted ? 0 : 1;
+          output.connect(sharedCtx.destination);
+          preload(sharedCtx);
+        }
       }
       if (sharedCtx && sharedCtx.state === 'suspended') {
         sharedCtx.resume().catch(() => {});
@@ -70,11 +110,12 @@
 
   function setMuted(next) {
     muted = !!next;
+    if (output) output.gain.setTargetAtTime(muted ? 0 : 1,sharedCtx.currentTime,.008);
     return muted;
   }
 
   function toggleMute() {
-    muted = !muted;
+    setMuted(!muted);
     if (!muted) unlock();
     return muted;
   }
@@ -85,6 +126,8 @@
   });
 
   window.AppAudio = {
+    play,
+    output: () => output,
     unlock: unlock,
     getContext: getContext,
     isMuted: () => muted,

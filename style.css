@@ -1,0 +1,119 @@
+@font-face{font-family:Caveat;src:url(assets/caveat.woff2) format("woff2");font-weight:700;font-display:swap}
+:root {
+  --ink:#233e36;
+  --red:#b83829;
+  --cream:#fffaea;
+  --hand:Caveat,"Segoe Print",cursive;
+  --bottom:max(20px,env(safe-area-inset-bottom));
+  --top:max(16px,env(safe-area-inset-top));
+}
+* {box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body,html,#canvas-container {position:fixed;inset:0;overscroll-behavior:none;overflow:hidden;touch-action:none}
+body {font:16px system-ui,sans-serif;background:#564038;color:var(--ink);user-select:none;-webkit-user-select:none}
+canvas {display:block}
+button {
+  background:var(--ink);color:var(--cream);font:650 16px/1.1 system-ui,sans-serif;
+  display:inline-flex;align-items:center;justify-content:center;gap:14px;
+  min-height:48px;padding:12px 23px;border:0;border-radius:7px 10px 6px 9px;
+  cursor:pointer;box-shadow:0 3px 0 #101c19,0 6px 12px #29171229;
+  transition:transform .2s,background .2s;
+}
+button svg {width:32px;height:20px}
+button:focus-visible {outline:3px solid #ffc45e;outline-offset:4px}
+button:disabled {opacity:.68;cursor:wait}
+@media (hover:hover) {button:hover:enabled {background:#315c4d;transform:rotate(-1deg) translateY(-2px)}}
+button:active:enabled {transform:translateY(2px)}
+#welcome-overlay {
+  position:fixed;inset:0;display:grid;align-items:center;justify-items:start;
+  padding-left:clamp(36px,11vw,230px);z-index:10;
+  background:linear-gradient(90deg,#21171088,transparent 85%),#47200014;
+  transition:opacity .55s,visibility .55s;
+}
+#welcome-overlay.hidden {opacity:0;visibility:hidden;pointer-events:none}
+.paper {
+  background-color:var(--cream);
+  background-image:linear-gradient(90deg,transparent 7%,#db827f55 7%,#db827f55 calc(7% + 1px),transparent calc(7% + 1px)),repeating-linear-gradient(transparent 0 27px,#75989429 27px 28px);
+  text-align:center;
+  box-shadow:1px 3px 3px #24140830,1px 16px 35px #22110540,inset 0 0 40px #d8a34c1a;
+  border-radius:3px 1px 6px 2px;
+}
+.paper:before {
+  content:"";position:absolute;left:50%;top:-15px;width:37%;height:34px;
+  transform:translateX(-50%) rotate(5deg);background:repeating-linear-gradient(135deg,#cc4b39cc 0 7px,#f9dfb6df 7px 13px);
+  clip-path:polygon(0 0,100% 0,98% 20%,100% 38%,98% 60%,100% 77%,99% 100%,0 100%,2% 76%,0 54%,2% 30%);
+}
+.note {width:min(360px,78vw);padding:30px 10px 36px;transform:rotate(-4deg);position:relative}
+.date {font:700 21px/1.2 var(--hand);color:#785447}
+.note img {display:block;margin:10px auto 4px;object-fit:contain}
+h1 {font:700 clamp(46px,13vw,64px)/.93 var(--hand);letter-spacing:-.03em}
+h1 em {color:var(--red);font:inherit;font-size:1.26em;position:relative}
+h1 em:after {content:"";position:absolute;bottom:2px;left:-4%;width:108%;height:7px;border-radius:60%;border-top:4px solid;transform:rotate(-2deg)}
+#btn-enter-app {margin-top:30px;min-width:58%;transform:rotate(2deg)}
+#btn-enter-app:enabled:hover {transform:rotate(0) translateY(-2px)}
+#btn-sound-toggle {
+  position:fixed;top:var(--top);right:max(16px,env(safe-area-inset-right));z-index:12;
+  width:46px;min-height:46px;padding:0;border-radius:50%;background:#1b2826cc;box-shadow:none;
+}
+#btn-sound-toggle svg {width:24px;height:24px}
+#btn-sound-toggle:not(.muted) .off,#btn-sound-toggle.muted .on {display:none}
+#player-crosshair {position:fixed;top:50%;left:50%;width:6px;height:6px;translate:-50% -50%;background:white;border-radius:50%;box-shadow:0 0 4px #000;pointer-events:none}
+#player-crosshair.interactive {transform:scale(1.7);background:#ffd36c}
+#entry-hint {position:fixed;left:50%;translate:-50%;bottom:var(--bottom);font-size:14px;padding:9px 16px;color:white;background:#16241edb;border-radius:6px;pointer-events:none;white-space:nowrap;transition:opacity .4s}
+#entry-hint.hidden,body:has(#welcome-overlay:not(.hidden)) :is(#entry-hint,#player-crosshair) {opacity:0}
+#mobile-joystick {display:none;position:fixed;left:max(20px,env(safe-area-inset-left));bottom:var(--bottom);width:112px;height:112px;border-radius:50%;border:2px solid #fff9;background:#15251c4d;touch-action:none}
+#mobile-joystick.touch-visible {display:block}
+#joystick-knob {position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;transform:translate(-50%,-50%);background:#fffaf0db;box-shadow:0 2px 6px #0003;pointer-events:none}
+#mobile-joystick.active {border-color:var(--cream)}
+#cat-call-beacon,.action,#cat-dialogue-box,#christmas-card-modal,.ending,#btn-cat-go-kitchen {
+  visibility:hidden;opacity:0;pointer-events:none;transition:opacity .22s,visibility .22s,transform .2s
+}
+#cat-call-beacon.visible,.action.visible,#cat-dialogue-box.open,#christmas-card-modal.open,.ending.show,#btn-cat-go-kitchen.visible {visibility:visible;opacity:1}
+.action.visible,#cat-dialogue-box.open,#christmas-card-modal.open,#btn-cat-go-kitchen.visible,.ending.show button {pointer-events:auto}
+.action,#cat-dialogue-box,.ending {position:fixed;bottom:calc(var(--bottom) + 10px);left:50%;translate:-50%;white-space:nowrap}
+.action,.ending button,#christmas-card-modal button {background:var(--cream);color:var(--ink);box-shadow:0 3px 0 #c6ae86,0 8px 18px #24140844}
+.action:hover:enabled,.ending button:hover:enabled,#christmas-card-modal button:hover:enabled {background:white}
+#cat-call-beacon {position:fixed;translate:-50% -50%;rotate:-5deg;background:var(--cream);padding:5px 15px 7px;font:700 25px/1.2 var(--hand);border-radius:50% 45% 45% 48%;box-shadow:0 3px 8px #0003;white-space:nowrap}
+#cat-call-beacon:not(.offscreen):after {content:"";position:absolute;bottom:-9px;left:40%;border:7px solid transparent;border-top:11px solid var(--cream);transform:rotate(18deg)}
+#cat-call-arrow {color:var(--red);font:700 20px system-ui}
+#cat-dialogue-box {width:min(480px,89vw);white-space:normal;padding:22px 6% 18px;padding-inline:min(8vw,42px);rotate:-1deg}
+#cat-dialogue-box:before {height:23px;top:-11px;width:24%}
+#cat-dialogue-text {font:700 clamp(21px,5.7vw,27px)/1.07 var(--hand);margin-bottom:13px}
+.meow-mode {color:#806f5d}
+.morphing {color:var(--red)}
+#christmas-card-modal {position:fixed;inset:0;text-align:center;touch-action:none}
+#christmas-card-modal:not(.open) {transition:none}
+.caption,.ending h2 {font:700 clamp(32px,6vmin,54px)/1 var(--hand);color:var(--cream);text-shadow:0 2px 6px #19140d88;rotate:-3deg}
+.caption {position:absolute;top:max(calc(var(--top) + 36px),12%);left:50%;translate:-50%;white-space:nowrap}
+.caption svg {width:.82em;vertical-align:middle;color:#ff9b88}
+#btn-card-continue {position:absolute;bottom:max(var(--bottom),11%);left:50%;translate:-50%;white-space:nowrap}
+#christmas-card-modal.open button {animation:appear .24s 3.5s both}
+@keyframes appear {from{opacity:0;visibility:hidden;transform:translateY(8px)}to{opacity:1;visibility:visible}}
+#reveal-flash {position:fixed;inset:0;pointer-events:none;opacity:0}
+.ending {text-align:center}
+.ending h2 {font-size:clamp(28px,5vmin,44px);margin-bottom:18px}
+#vase-reveal-banner:before {content:"";position:absolute;z-index:-1;bottom:-70px;left:50%;translate:-50%;width:100vw;height:calc(100% + 120px);background:linear-gradient(transparent,#201710c9)}
+@media(max-width:768px),(pointer:coarse) {
+  #welcome-overlay {justify-items:center;padding:0;background:#20160e44}
+  #entry-hint,.action {bottom:calc(132px + var(--bottom))}
+}
+@media(max-aspect-ratio:3/4) {
+  .caption {top:calc(50% - 28vw - 90px)}
+  #btn-card-continue {bottom:calc(50% - 28vw - 102px)}
+}
+@media(max-height:600px) {
+  .note {padding:20px 10px 22px;width:280px}
+  .date {display:none}
+  .note img {height:23dvh;margin:0 auto}
+  h1 {font-size:min(10.5dvh,48px)}
+  #btn-enter-app {margin-top:16px}
+  #cat-dialogue-box {padding-block:14px;max-width:70vw}
+  #cat-dialogue-text {font-size:20px;margin-bottom:8px}
+  .caption {top:4%;font-size:26px}
+  #btn-card-continue {bottom:var(--bottom)}
+  .ending {bottom:var(--bottom)}
+  .ending h2 {font-size:25px;margin-bottom:10px}
+  #entry-hint,.action {bottom:var(--bottom)}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*:before,*:after {animation:none!important;transition:none!important}
+}

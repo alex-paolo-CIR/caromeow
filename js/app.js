@@ -4,7 +4,6 @@
   const crosshairEl = document.getElementById('player-crosshair');
   const entryHintEl = document.getElementById('entry-hint');
   const welcomeOverlayEl = document.getElementById('welcome-overlay');
-  const welcomeTipsEl = document.getElementById('welcome-tips');
   const enterBtn = document.getElementById('btn-enter-app');
   const soundToggleBtn = document.getElementById('btn-sound-toggle');
 
@@ -24,17 +23,8 @@
     const useTouchUI = isTouchDevice || window.innerWidth <= 768;
     if (entryHintEl) {
       entryHintEl.textContent = useTouchUI
-        ? "Joystick à gauche pour marcher · Glisse l'écran pour regarder"
-        : "ZQSD / Flèches + glisser pour explorer l'appartement";
-    }
-    if (welcomeTipsEl) {
-      welcomeTipsEl.innerHTML = useTouchUI
-        ? '<span>🕹️ <strong>Déplacement</strong> : joystick en bas à gauche</span>' +
-          '<span>👆 <strong>Regarder</strong> : glisse ton doigt sur l’écran</span>' +
-          '<span>🔊 <strong>Son conseillé</strong> : monte un peu le volume</span>'
-        : '<span>⌨️ <strong>Déplacement</strong> : ZQSD ou flèches</span>' +
-          '<span>🖱️ <strong>Regarder</strong> : clique et glisse sur l’écran</span>' +
-          '<span>🔊 <strong>Son conseillé</strong> : monte un peu le volume</span>';
+        ? "Joystick pour avancer · Glisse pour regarder"
+        : "ZQSD ou flèches · Glisse pour regarder";
     }
   }
   syncControlHints();
@@ -44,7 +34,7 @@
       e.stopPropagation();
       if (!window.AppAudio) return;
       const muted = window.AppAudio.toggleMute();
-      soundToggleBtn.textContent = muted ? '🔇' : '🔊';
+      soundToggleBtn.setAttribute('aria-label', muted ? 'Activer le son' : 'Couper le son');
       soundToggleBtn.classList.toggle('muted', muted);
     });
   }
@@ -194,7 +184,7 @@
   }
 
   // Smooth camera transition helper (only used when zooming in on the gift box!)
-  const tPos = props.tablePos;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let animCam = null;
   function transitionTo(pos, target, fov = 42, duration = 680) {
     animCam = {
@@ -228,7 +218,7 @@
 
   function setPlayerMode(enabled) {
     player.active = enabled;
-    controls.enabled = !enabled;
+    controls.enabled = false;
     if (crosshairEl) crosshairEl.style.display = (enabled && !isTouchDevice) ? 'block' : 'none';
     updateJoystickVisibility();
     if (enabled) {
@@ -282,6 +272,31 @@
         680
       );
     },
+    onStateChange: state => {
+      controls.enabled = state === 'REVEALED';
+    },
+    frameGag: (pos, angle, t, reaction) => {
+      const pf = getPortraitFactor();
+      const fov = THREE.MathUtils.lerp(42, 48, pf);
+      animCam = null;
+      if (reaction === 1 && !reduceMotion.matches) {
+        // Deadpan cutaway to the cat, still sitting on the bed.
+        const center = cat.catPos;
+        const distance = .59 + .22 * pf - .068 * (t - 1.08);
+        camera.position.set(center.x + .925 * distance, center.y + .366, center.z + .38 * distance);
+        controls.target.set(center.x + .07, center.y + .324, center.z + .028);
+        camera.fov = 34;
+      } else {
+        const push = THREE.MathUtils.smoothstep(t, .11, .33);
+        const release = THREE.MathUtils.smoothstep(t, 2.45, 3.09);
+        const zoom = reduceMotion.matches ? 0 : (push - release) * (reaction === 2 ? .18 : .12);
+        const distance = (.62 - zoom) * (1 + .44 * pf);
+        camera.position.set(pos.x + Math.sin(angle)*distance, pos.y + .27 + .03*pf, pos.z + Math.cos(angle)*distance);
+        controls.target.set(pos.x, pos.y + .14 + .024*push - .055*pf, pos.z);
+        camera.fov = fov;
+      }
+      camera.updateProjectionMatrix();
+    },
     onFinishReveal: () => {
       // Return seamlessly to First-Person Player Mode right beside the kitchen counter!
       player.pos.set(8.08, 1.62, 3.55);
@@ -330,7 +345,7 @@
   setPlayerMode(true);
   if (enterBtn) {
     enterBtn.disabled = false;
-    enterBtn.textContent = "Entrer dans l'appartement ✨";
+    enterBtn.querySelector('span').textContent = 'Entrer';
     enterBtn.addEventListener('click', enterApp);
   }
 
@@ -354,7 +369,7 @@
   }
 
   function tryClickAt(clientX, clientY) {
-    if (!hasEntered) return false;
+    if (!hasEntered || !player.active) return false;
     const ndc = new THREE.Vector2(
       (clientX / window.innerWidth) * 2 - 1,
       -(clientY / window.innerHeight) * 2 + 1
@@ -566,6 +581,7 @@
     }
 
     renderer.render(scene, camera);
+    surprise.renderCard(renderer);
   }
   animate();
 
@@ -573,6 +589,7 @@
     const w = window.innerWidth;
     const h = window.innerHeight;
     camera.aspect = w / h;
+    syncControlHints();
     if (player.active) camera.fov = getPlayerFov();
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));

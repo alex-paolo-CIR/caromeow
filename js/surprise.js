@@ -30,7 +30,7 @@ window.AppSurprise = (function () {
     g.gain.linearRampToValueAtTime(gainVal, now + 0.02);
     g.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(g);
-    g.connect(ctx.destination);
+    g.connect(window.AppAudio ? AppAudio.output() : ctx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -312,10 +312,10 @@ window.AppSurprise = (function () {
     root.name = 'LaughingPoop3D';
 
     const poopMat = new THREE.MeshPhysicalMaterial({
-      color: 0x4b260e,
+      color: 0x321204,
       roughness: 0.30,
       metalness: 0.03,
-      clearcoat: 0.72,
+      clearcoat: 0.40,
       clearcoatRoughness: 0.16
     });
 
@@ -470,6 +470,9 @@ window.AppSurprise = (function () {
     parent.add(points);
 
     function burst(mode, originOffset, startIdx, sliceCount) {
+      // Keep the face clear in the tight comedy shots.
+      mat.size = mode === 'poop' ? .022 : .035;
+      if (mode === 'poop') sliceCount = 64;
       const palette = mode === 'poop'
         ? [0x00a8e8, 0xffb703, 0xff3b6b, 0x7209b7]
         : mode === 'skyn'
@@ -480,7 +483,7 @@ window.AppSurprise = (function () {
 
       const ox = originOffset ? originOffset.x : 0;
       const oy = originOffset ? originOffset.y : 0.14;
-      const oz = originOffset ? originOffset.z : 0;
+      const oz = originOffset ? originOffset.z : mode === 'poop' ? -.13 : 0;
       const from = startIdx || 0;
       const to = Math.min(count, from + (sliceCount || count));
 
@@ -766,10 +769,6 @@ window.AppSurprise = (function () {
 
     // DOM elements
     const cardModal = document.getElementById('christmas-card-modal');
-    const poopOverlay = document.getElementById('poop-laugh-overlay');
-    const poopB1 = document.getElementById('poop-bubble-1');
-    const poopB2 = document.getElementById('poop-bubble-2');
-    const poopB3 = document.getElementById('poop-bubble-3');
     const skynBanner = document.getElementById('skyn-reveal-banner');
     const flashOverlay = document.getElementById('reveal-flash');
     const bannerEl = document.getElementById('vase-reveal-banner');
@@ -799,16 +798,20 @@ window.AppSurprise = (function () {
       return true;
     }
 
-    function setPoopBubbles(round) {
-      if (round === 2) {
-        if (poopB1) poopB1.textContent = 'ENCORE PIÉGÉE !! 😭';
-        if (poopB2) poopB2.textContent = 'AHAHAHA MAIS NON !! 🤣';
-        if (poopB3) poopB3.textContent = '💩 DOUBLE TROLL CARO !! OK C\'EST LE VRAI !! 💩';
-      } else {
-        if (poopB1) poopB1.textContent = 'HAHAHA !! 😂';
-        if (poopB2) poopB2.textContent = 'TU Y AS CRU ?! 🤣';
-        if (poopB3) poopB3.textContent = '💩 PAS CASTORAMA CARO !! 💩';
+    const casto = createCastoCard();
+    let reaction = 0;
+
+    // Trigger each cut and its sound on the same rendered frame.
+    function gagShot(t, second) {
+      if (second && t >= 2.12 && reaction < 2) {
+        reaction = 2;
+        AppAudio.play('metal-pipe-clang', .39, .70, .83, 1.08);
+        AppAudio.play('dorky-laugh', .46, .06, 1.55, 1.39, .28);
+      } else if (second && t >= 1.08 && reaction === 0) {
+        reaction = 1;
+        AppAudio.play('confused-huh', 1.65, .065);
       }
+      if (callbacks.frameGag) callbacks.frameGag(gPos, baseAngle, t, reaction);
     }
 
     function setState(next) {
@@ -851,9 +854,13 @@ window.AppSurprise = (function () {
     function continueAfterCard() {
       if (state !== 'CARD') return;
       if (cardModal) cardModal.classList.remove('open');
-      setPoopBubbles(1);
+      reaction = 0;
       setState('POOP_LAUGH_1');
-      playPoopLaughSound(1);
+      giftBox.visible = false;
+      revealLight.intensity = .45;
+      if (AppAudio.play('fart-blast', .89, .09, 1.52, 1.08)) {
+        AppAudio.play('dorky-laugh', .58, .01, 3.28, 1.22, .58);
+      } else playPoopLaughSound(1);
 
       poop.visible = true;
       poop.scale.setScalar(0.01);
@@ -861,11 +868,9 @@ window.AppSurprise = (function () {
       poop.rotation.set(0, 0.15, 0);
       particles.burst('poop');
 
-      if (poopOverlay) poopOverlay.classList.add('show');
     }
 
     function startSkynReveal() {
-      if (poopOverlay) poopOverlay.classList.remove('show');
       poop.visible = false;
       giftBox.visible = false;
 
@@ -898,12 +903,12 @@ window.AppSurprise = (function () {
       vfx.outerBeamMat.opacity = 0;
 
       // RE LE CACA QUI RIGOLE !!
-      setPoopBubbles(2);
+      reaction = 0;
       setState('POOP_LAUGH_2');
-      playPoopLaughSound(2);
+      if (!AppAudio.play('deep-boom-blast', .68, 0, 1.07, 1.07)) playPoopLaughSound(2);
 
       revealLight.color.setHex(0xffd278);
-      revealLight.intensity = 0.85;
+      revealLight.intensity = .45;
 
       poop.visible = true;
       poop.scale.setScalar(0.01);
@@ -911,12 +916,10 @@ window.AppSurprise = (function () {
       poop.rotation.set(0, 0.15, 0);
       particles.burst('poop');
 
-      if (poopOverlay) poopOverlay.classList.add('show');
     }
 
     function startVaseTransition() {
       setState('TRANSITION');
-      if (poopOverlay) poopOverlay.classList.remove('show');
       if (skynBanner) skynBanner.classList.remove('show');
       skynBox.visible = false;
       revealLight.color.setHex(0xffd278);
@@ -929,7 +932,6 @@ window.AppSurprise = (function () {
 
     function resetGift() {
       if (cardModal) cardModal.classList.remove('open');
-      if (poopOverlay) poopOverlay.classList.remove('show');
       if (skynBanner) skynBanner.classList.remove('show');
       if (bannerEl) bannerEl.classList.remove('show');
       if (flashOverlay) flashOverlay.style.opacity = '0';
@@ -963,16 +965,6 @@ window.AppSurprise = (function () {
 
     const btnSkynNext = document.getElementById('btn-skyn-continue');
     if (btnSkynNext) btnSkynNext.addEventListener('click', continueAfterSkyn);
-
-    const btnCopyCode = document.getElementById('btn-copy-casto');
-    if (btnCopyCode) {
-      btnCopyCode.addEventListener('click', () => {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText('NOEL-CARO-CASTO2026').catch(() => {});
-        }
-        btnCopyCode.textContent = 'Code copié ! (enfin presque 😜)';
-      });
-    }
 
     if (openCtaBtn) openCtaBtn.addEventListener('click', openGift);
 
@@ -1098,6 +1090,7 @@ window.AppSurprise = (function () {
 
       else if (state === 'POOP_LAUGH_1') {
         const t = stateTimer;
+        gagShot(t, false);
         animateLaughingPoop(t, false);
 
         if (t > 1.4 && !didBurstPoop2) {
@@ -1108,7 +1101,7 @@ window.AppSurprise = (function () {
         // Quick violet flash transition into the 3D SKYN Elite box!
         if (t > 3.1 && t < 3.6) {
           const u = (t - 3.1) / 0.5;
-          poop.rotation.y += dt * 28;
+          poop.rotation.y += u * Math.PI * 3;
           poop.scale.setScalar(Math.max(0.001, 1.0 - u));
           if (flashOverlay) {
             flashOverlay.style.background = 'radial-gradient(circle, #ffffff 0%, #d49bff 52%, #581c87 100%)';
@@ -1161,6 +1154,7 @@ window.AppSurprise = (function () {
 
       else if (state === 'POOP_LAUGH_2') {
         const t = stateTimer;
+        gagShot(t, true);
         animateLaughingPoop(t, true);
 
         if (t > 1.3 && !didBurstPoop2) {
@@ -1298,14 +1292,16 @@ window.AppSurprise = (function () {
 
           // Dramatic Cinematic 360° Hero Orbit with elevation sweep & final close-up push (portrait-safe!)
           const angle = baseAngle + smooth * Math.PI * 2.0;
-          const rad = (0.74 - 0.29 * easeOut + 0.05 * Math.sin(u * Math.PI * 2)) * (1 + 0.46 * pf);
-          const camH = 0.17 + 0.14 * Math.sin(u * Math.PI) + 0.025 * easeOut + 0.03 * pf;
+          const startRad = .76 * (1 + .44 * pf);
+          const rad = THREE.MathUtils.lerp(startRad, .71 + .022 * pf, smooth)
+                    + .06 * Math.sin(u * Math.PI);
+          const camH = .31 - .107 * easeOut + .12 * Math.sin(u * Math.PI) + .03 * pf;
           camera.position.set(
             gPos.x + Math.sin(angle) * rad,
             gPos.y + camH,
             gPos.z + Math.cos(angle) * rad
           );
-          controls.target.set(gPos.x, gPos.y + (0.132 - 0.062 * pf), gPos.z);
+          controls.target.set(gPos.x, gPos.y + THREE.MathUtils.lerp(.14 - .055 * pf, .138, smooth), gPos.z);
 
           if (u >= 1) {
             vase.position.copy(vaseBasePos);
@@ -1332,6 +1328,9 @@ window.AppSurprise = (function () {
       continueAfterSkyn,
       resetGift,
       update,
+      renderCard: renderer => {
+        if (state === 'CARD') casto.render(renderer, stateTimer);
+      },
       getState: () => state
     };
   }

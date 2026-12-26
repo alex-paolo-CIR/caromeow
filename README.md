@@ -10,3 +10,9 @@ Visite interactive en 3D (Three.js, 100 % autonome sans serveur ni CDN externe),
 ## Lancer en local ou sur GitHub Pages
 - **GitHub Pages** : publier la branche `main` (dossier racine `/`) dans **Settings → Pages**.
 - **En local** : servir le dossier avec n'importe quel serveur HTTP statique (ex. `npx serve .` ou `python -m http.server`).
+
+## Création et crédits
+
+- La fausse carte de Noël est dessinée dans `js/card.js` à partir du [modèle de Noël de Castorama](https://www.castorama.fr/carte-cadeau). Aucun bon utilisable n’est émis.
+- Le chat de l’accueil est dessiné en SVG. L’écriture [Caveat](https://github.com/googlefonts/caveat) est distribuée sous [SIL OFL 1.1](assets/OFL-Caveat.txt).
+- Les bruitages [Fart Blast, Dorky Laugh, Deep Boom Blast, Confused Huh et Metal Pipe Clang](https://goofyahhpictures.com/goofy-ahh-sounds/) sont indiqués [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) dans le catalogue. Le jeu les lit localement et ajuste leur durée, leur vitesse et leur niveau. Pour les entendre en local, utiliser un serveur HTTP.
