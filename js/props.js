@@ -268,13 +268,14 @@ window.AppProps = (function () {
     }
 
     // =========================================================================
-    // 3. The short end of the dining table meets the cabinet under the oak lip.
+    // 3. The long side of the dining table sits flush against the cabinet under the oak lip.
     // =========================================================================
     const pW = .65, pL = 2.86, pH = .91, cabinetX = 7.575, cabinetZ = 2.34;
     const tableGroup = new THREE.Group();
     tableGroup.name = 'DiningTable';
     const tableW = 1.48, tableD = .96, tableH = .76;
-    const tableX = cabinetX + (pW - .04)/2 + tableW/2, tableZ = cabinetZ;
+    const tableX = cabinetX + (pW - .04)/2 + tableD/2, tableZ = cabinetZ;
+    tableGroup.rotation.y = Math.PI / 2;
     tableGroup.position.set(tableX, 0, tableZ);
 
     // Solid oak tabletop with chamfered apron
@@ -312,8 +313,9 @@ window.AppProps = (function () {
       addBox(0.42, 0.14, 0.025, 0, 0.78, -0.19, mats.oak, c);
       tableGroup.add(c);
     }
-    addChair(-0.36, -0.62, 0.08);
-    addChair(0.36, -0.64, -0.12);
+    // Two seats on the open side and one at each end.
+    addChair(-tableW/2 - .095, .055, Math.PI/2 - .04);
+    addChair( tableW/2 + .105, .035, -Math.PI/2 + .07);
     addChair(-0.34, 0.64, Math.PI - 0.10);
     addChair(0.38, 0.60, Math.PI + 0.15);
 
@@ -827,9 +829,9 @@ window.AppProps = (function () {
     // =========================================================================
     // 9. SCATTERED PEPPER SPRAY CANISTERS EVERYWHERE! (15 canisters!)
     // =========================================================================
-    // 1-2. On the dining table next to the Goldfish Vase (spaced neatly outside the gift box!)
-    placePepperSpray(tableX - 0.49, tableH + 0.004, tableZ + 0.10, 'black', 'Table à manger (près de la tasse)', { ry: 0.6 });
-    placePepperSpray(tableX + 0.32, tableH + 0.022, tableZ + 0.24, 'red', 'Table à manger (couchée)', { rx: Math.PI / 2, rz: 0.75, scale: 0.92 });
+    // 1-2. Dining table local coordinates (x,z) become (z,-x) after the quarter turn.
+    placePepperSpray(tableX + 0.10, tableH + 0.004, tableZ + 0.49, 'black', 'Table à manger (près de la tasse)', { ry: 0.6 });
+    placePepperSpray(tableX + 0.24, tableH + 0.022, tableZ - 0.32, 'red', 'Table à manger (couchée)', { rx: Math.PI / 2, rz: 0.75, scale: 0.92 });
 
     // 3. Kitchen plan de travail (near coffee machine)
     placePepperSpray(7.68, pH + 0.002, 1.54, 'black', 'Plan de travail cuisine', { ry: -1.1 });
@@ -878,7 +880,7 @@ window.AppProps = (function () {
       pepperRingHighlightMat,
       interactables,
       tables,
-      diningBounds: {minX:tableX-tableW/2-.06, maxX:tableX+tableW/2+.06, minZ:tableZ-tableD/2-.07, maxZ:tableZ+tableD/2+.07},
+      diningBounds: {minX:tableX-tableD/2-.07, maxX:tableX+tableD/2+.07, minZ:tableZ-tableW/2-.06, maxZ:tableZ+tableW/2+.06},
       sofaBounds: {minX:sofaGroup.position.x-sofaW/2-.06, maxX:sofaGroup.position.x+sofaW/2+.06, minZ:sofaGroup.position.z-sofaD/2-.06, maxZ:sofaGroup.position.z+sofaD/2+.06},
       tablePos: new THREE.Vector3(tableX, tableH, tableZ),
       giftPos
