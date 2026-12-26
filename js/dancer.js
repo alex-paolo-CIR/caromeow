@@ -1,54 +1,63 @@
 // A second cat, independent of the bedroom dialogue and its hit box.
 window.AppDancer = (function () {
-  // Stream the full MP3 instead of keeping three minutes of decoded stereo in RAM.
+  // Decode the short chorus clip into WebAudio so it loops seamlessly on desktop & mobile.
   function createMusic() {
-    const track = new Audio();
-    track.loop = true;
-    track.preload = 'none';
-    track.playsInline = true;
-    let ctx, gain, pending = false, blocked = false, target = 0, quietAt = 0;
+    let ctx, gain, buffer, src, loading = false, startedAt = 0, offset = 0, target = 0, quietAt = 0;
+
+    function load() {
+      if (buffer || loading || !ctx) return;
+      loading = true;
+      fetch('assets/doudou.mp3?v=2')
+        .then(res => res.arrayBuffer())
+        .then(bytes => ctx.decodeAudioData(bytes))
+        .then(decoded => { buffer = decoded; })
+        .catch(() => { loading = false; });
+    }
+
+    function ensureGain() {
+      if (gain) return true;
+      ctx = AppAudio.getContext();
+      if (!ctx) return false;
+      gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(AppAudio.output());
+      load();
+      return true;
+    }
 
     function start() {
-      if (!gain || pending || blocked || !track.paused) return;
-      pending = true;
-      track.play().catch(err => {
-        if (err.name !== 'AbortError') blocked = true;
-      }).finally(() => { pending = false; });
+      if (src || !buffer || !gain || ctx.state !== 'running') return;
+      src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.connect(gain);
+      const pos = offset % buffer.duration;
+      startedAt = ctx.currentTime - pos;
+      src.start(0, pos);
+    }
+
+    function stop() {
+      if (!src) return;
+      if (buffer) offset = (ctx.currentTime - startedAt) % buffer.duration;
+      try { src.stop(); } catch (e) {}
+      src.disconnect();
+      src = null;
     }
 
     function unlock() {
-      if (gain) return;
-      ctx = AppAudio.getContext();
-      if (!ctx) return;
-      track.src = 'assets/doudou.mp3';
-      const source = ctx.createMediaElementSource(track);
-      gain = ctx.createGain();
-      gain.gain.value = 0;
-      source.connect(gain);
-      gain.connect(AppAudio.output());
-      // Prime this element in the Entrer gesture for mobile Safari.
-      track.addEventListener('playing', () => {
-        if (!target) { track.pause(); track.currentTime = 0; }
-      }, {once:true});
-      start();
+      ensureGain();
     }
 
-    function retry() {
-      if (blocked && target > 0) { blocked = false; start(); }
-    }
-    window.addEventListener('pointerdown', retry, {passive:true});
-    window.addEventListener('keydown', retry);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && gain) {
-        track.pause();
+        stop();
         gain.gain.cancelScheduledValues(ctx.currentTime);
         gain.gain.value = target = 0;
       }
     });
 
     function update(distance, enabled) {
-      if (!gain && enabled && !AppAudio.isMuted()) unlock();
-      if (!gain) return;
+      if (!ensureGain()) return;
       // Use floor distance so eye height never caps the volume. Fade to silence
       // before reaching the kitchen. Keep the playhead for the next approach.
       const level = enabled && !document.hidden && !AppAudio.isMuted()
@@ -59,11 +68,16 @@ window.AppDancer = (function () {
         gain.gain.setTargetAtTime(level, now, .085);
         if (!level) quietAt = now + .55;
       }
-      if (target) start();
-      else if (!pending && !track.paused && now > quietAt) track.pause();
+      if (target > 0) start();
+      else if (src && now > quietAt) stop();
     }
 
-    return {unlock, update, track};
+    function getTime() {
+      if (!src || !buffer) return null;
+      return (ctx.currentTime - startedAt) % buffer.duration;
+    }
+
+    return {unlock, update, getTime};
   }
 
   function init(scene, arch, template) {
@@ -209,9 +223,10 @@ window.AppDancer = (function () {
       clock+=dt;
       // The supplied track has a 375 ms pulse. Ease into its phase on arrival
       // so resuming the track never snaps the pose to a different beat.
-      if (!music.track.paused) {
-        const error=music.track.currentTime-clock;
-        clock+=(error-3*Math.round(error/3))*(1-Math.exp(-9*dt));
+      const trackTime = music.getTime();
+      if (trackTime !== null) {
+        const error = trackTime - clock;
+        clock += (error - 3 * Math.round(error / 3)) * (1 - Math.exp(-9 * dt));
       }
       const beat=(clock-.04)/.375;
       const p=beat*Math.PI;
