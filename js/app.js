@@ -165,6 +165,7 @@
 
   function canStandAt(x, z) {
     if (x < 0.32 || x > arch.DIMS.W - 0.32 || z < 0.32 || z > arch.DIMS.D - 0.28) return false;
+    if (Math.abs(x-dancer.position.x) < .33 && Math.abs(z-dancer.position.z) < .32) return false;
     for (const table of props.tables) {
       if (Math.hypot(x-table.x, z-table.z) < table.r+.045) return false;
     }
@@ -245,6 +246,7 @@
     if (hasEntered) return;
     hasEntered = true;
     if (window.AppAudio) window.AppAudio.unlock();
+    dancer.unlock();
     if (welcomeOverlayEl) welcomeOverlayEl.classList.add('hidden');
     updateJoystickVisibility();
     if (hintTimerId) clearTimeout(hintTimerId);
@@ -343,6 +345,8 @@
       setPlayerMode(true);
     }
   });
+
+  const dancer = AppDancer.init(scene, arch, cat.catMesh);
 
   // Start right inside the front entrance door & enable welcome button once 3D scene is ready!
   setPlayerMode(true);
@@ -583,6 +587,8 @@
       applyPlayerCamera();
     }
 
+    dancer.update(dt, player.pos, hasEntered && player.active && catSt !== 'TALKING'
+      && st !== 'CARD' && st !== 'SKYN_REVEAL' && st !== 'TRANSITION');
     renderer.render(scene, camera);
     surprise.renderCard(renderer);
   }
