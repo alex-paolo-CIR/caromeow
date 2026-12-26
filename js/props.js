@@ -822,198 +822,21 @@ window.AppProps = (function () {
     addPottedPlant(4.65, mezY, 4.22, 0.85, true);
     addPottedPlant(7.45, mezY, 4.20, 0.80, true);
 
-    // Hand-sewn shelf elf. Local units are millimetres from the seat.
-    function makeShelfElf() {
-      const doll = new THREE.Group();
-      doll.name = 'Lutin de l’entrée';
-      doll.position.set(6.928, .905, 4.655);
-      doll.scale.setScalar(.00114);
-      doll.rotation.y = -.075;
-      propsGroup.add(doll);
-      const shade = new THREE.Mesh(new THREE.PlaneGeometry(230,176),contact);
-      shade.rotation.x = -Math.PI/2;
-      shade.position.set(0,.5,-32);
-      doll.add(shade);
-
-      // Knit loops, stranded colourwork and a mottled felt backing.
-      function textile(color, rows=0, motif='') {
-        const canvas=document.createElement('canvas');
-        canvas.width=512;
-        canvas.height=256;
-        const c=canvas.getContext('2d');
-        c.fillStyle='#b9b9b9';
-        c.fillRect(0,0,512,256);
-        if(rows) {
-          const s=256/rows;
-          c.lineCap='round';
-          for(let j=0;j<=rows;j++) for(let i=0;i<rows*2;i++) {
-            const x=(i+.5)*s, y=j*s;
-            const a=Math.abs(i%12-6), b=Math.abs(j-rows/2);
-            const cream = motif==='sock' ? j%6<3 : motif==='jumper' &&
-              (b===6 || (b===4 && i%2===0) || a+b===3 || (a===0 && b<=1) || (a===1 && b===0));
-            for(const sign of [-1,1]) {
-              c.beginPath();
-              c.moveTo(x,y+s*.42);
-              c.quadraticCurveTo(x+sign*s*.36,y,x+sign*s*.32,y-s*.48);
-              c.lineWidth=s*.39;
-              c.strokeStyle=cream ? '#fff1c8' : sign>0?'#aaa':'#eee';
-              c.stroke();
-            }
-          }
-        }
-        let seed=1049;
-        const pixels=c.getImageData(0,0,512,256), buf=pixels.data;
-        for(let i=0;i<buf.length;i+=4) {
-          seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-          const grain=(seed/4294967296-.5)*95;
-          const white=buf[i]!==buf[i+2];
-          for(let k=0;k<3;k++){
-            const dye=(color >> (16-8*k)) & 255;
-            buf[i+k]=white ? buf[i+k]+grain : (buf[i+k]+grain)*dye/210;
-          }
-        }
-        c.putImageData(pixels,0,0);
-        const map=new THREE.CanvasTexture(canvas);
-        map.encoding=THREE.sRGBEncoding;
-        map.wrapS=THREE.RepeatWrapping;
-        map.anisotropy=4;
-        return new THREE.MeshStandardMaterial({map,bumpMap:map,bumpScale:rows ? .00048 : .0002,roughness:.96});
-      }
-      const felt=textile(0xb87751), blush=textile(0xab4837), wool=textile(0x192139,36);
-      const sweater=textile(0x0d493b,36,'jumper'), sleeve=textile(0x10493a,24);
-      const scarf=textile(0xc78220,24), socks=textile(0x742735,18,'sock');
-      const hair=textile(0x57240f), thread=textile(0x260f08);
-      const boot=new THREE.MeshStandardMaterial({color:0x451b11,roughness:.54});
-      const bead=new THREE.MeshStandardMaterial({color:0x060505,roughness:.14});
-      const ball=new THREE.SphereGeometry(1,32,20);
-      const tiny=new THREE.SphereGeometry(1,12,8);
-      function part(parent,geo,mat,x=0,y=0,z=0){
-        const m=new THREE.Mesh(geo,mat);
-        m.position.set(x,y,z);
-        m.castShadow=m.receiveShadow=true;
-        parent.add(m);
-        return m;
-      }
-      function puff(parent,mat,x,y,z,w,h,d){
-        const m=part(parent,Math.max(w,h,d)<12 ? tiny : ball,mat,x,y,z);
-        m.scale.set(w,h,d);
-        return m;
-      }
-      function cord(parent,mat,r,...points){
-        const path=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-        return part(parent,new THREE.TubeGeometry(path,points.length*4,r,8,false),mat);
-      }
-      function limb(mat,start,end,radius){
-        const a=new THREE.Vector3(...start), b=new THREE.Vector3(...end);
-        const m=part(doll,new THREE.CylinderGeometry(radius*.95,radius,a.distanceTo(b),20),mat);
-        m.position.lerpVectors(a,b,.5);
-        m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.sub(a).normalize());
-        return m;
-      }
-      puff(doll,wool,0,26,0,62,27,51);
-      puff(doll,sweater,0,81,1,64,70,51);
-      for(const s of [-1,1]){
-        const ankle=[s*42,-63,92+s*8];
-        puff(doll,wool,s*32,22,47,24,22,55).rotation.y=s*.10;
-        limb(socks,[s*37,18,85],ankle,16);
-        puff(doll,boot,ankle[0],-64,ankle[2],21,25,22);
-        puff(doll,boot,s*45,-78,ankle[2]+12,24,18,37).rotation.y=s*.2;
-        puff(doll,thread,s*45,-89,ankle[2]+12,24,9,38).rotation.y=s*.2;
-        puff(doll,boot,s*42,-49,ankle[2],23,8,24);
-        puff(doll,mats.brass,s*42,-49,ankle[2]+23,4,4,2);
-        puff(doll,sleeve,s*60,83,10,20,47,22).rotation.x=-.37;
-        limb(sleeve,[s*64,63,21],[s*55,53,60],18);
-        puff(doll,scarf,s*55,54,59,20,19,9);
-        puff(doll,felt,s*49,53,73,17,14,20);
-        puff(doll,felt,s*34,57,72,8,8,12);
-      }
-      puff(doll,scarf,0,131,5,71,22,61).rotation.z=.055;
-      puff(doll,scarf,0,143,5,70,16,63).rotation.z=-.064;
-      puff(doll,scarf,29,101,52,15,37,8).rotation.z=.20;
-      for(let i=0;i<5;i++) cord(doll,scarf,1.8,[30+i*4,71,53],[31+i*4,63,54],[30+i*5,59,56]);
-
-      const head=new THREE.Group();
-      head.position.set(0,206,12);
-      head.rotation.set(-.56,-.09,.105);
-      doll.add(head);
-      puff(head,felt,0,0,0,78,71,67);
-      for(const s of [-1,1]){
-        puff(head,felt,s*80,-3,-1,36,17,12).rotation.z=s*.62;
-        puff(head,blush,s*81,-3,8,23,10,6).rotation.z=s*.62;
-        puff(head,felt,s*38,-17,46,26,19,13).rotation.y=s*.51;
-        for(let j=0;j<3;j++) puff(head,hair,s*(34+j*6),-17+(j%2)*4,62-j*3.3,1.55,1.4,1.7);
-        puff(head,bead,s*27,1,61,9.5,10,7);
-        puff(head,mats.whiteCeramic,s*27-2,4,67.5,1.75,1.75,1);
-        cord(head,thread,4.7,[s*12,12,65],[s*28,17,59],[s*41,23,50]);
-        for(let j=0;j<4;j++){
-          puff(head,hair,s*(65+j*2),24-j*6,21-j*8,14,22,13).rotation.z=s*(.38-j*.16);
-        }
-      }
-      puff(head,blush,0,-12,69,18,14,15);
-      cord(head,thread,1.9,[-21,-38,55],[-10,-33,59],[3,-32,60.4],[14,-34,58],[20,-37,55]);
-      for(let j=0;j<7;j++){
-        const x=(j-3)*16;
-        puff(head,hair,x,38+Math.abs(x)*.1,50-x*x*.006,15,14,12).rotation.z=-.35;
-      }
-      // Taper the cap along a bent centreline and let the tip flop to one side.
-      let bands=[
-        [0,36,0,76,0],[0,49,-2,76,.02],[0,63,-4,69,.06],[3,80,-7,61,.19],
-        [11,98,-8,51,.42],[23,113,-7,41,.82],[42,122,-5,32,1.31],
-        [63,122,-3,25,1.76],[80,114,0,18,2.25],[92,101,2,12,2.68],[97,85,4,5,2.94]
-      ];
-      // Round the silhouette while preserving the rim and the pompom attachment.
-      for (let pass=0; pass<2; pass++) {
-        const smooth=[bands[0]];
-        for (let j=1; j<bands.length; j++){
-          for (const t of [.25,.75]) {
-            smooth.push(bands[j-1].map((v,k)=>v*(1-t)+bands[j][k]*t));
-          }
-        }
-        smooth.push(bands[bands.length-1]);
-        bands=smooth;
-      }
-      const cap=new THREE.PlaneGeometry(1,1,48,bands.length-1);
-      bands.forEach(([cx,cy,cz,r,tilt],row)=>{
-        for(let i=0;i<=48;i++){
-          const a=i*Math.PI/24, k=row*49+i, dx=r*Math.sin(a);
-          cap.attributes.position.setXYZ(k,cx+dx*Math.cos(tilt),cy-dx*Math.sin(tilt),cz-r*.91*Math.cos(a));
-        }
+    // "Grinch" by likeastrike (CC BY 4.0). See README and the GLB metadata.
+    // The local origin sits on the front edge of the shelf, between the knees.
+    new THREE.GLTFLoader().load('assets/grinch.glb', ({scene: figure}) => {
+      figure.position.set(6.923, .905, 4.72);
+      figure.traverse(part => {
+        if (!part.isMesh) return;
+        part.castShadow = part.receiveShadow = true;
+        part.material.envMapIntensity = .42;
       });
-      cap.computeVertexNormals();
-      part(head,cap,wool);
-      const brim=part(head,new THREE.TorusGeometry(68,13,16,56),wool,0,44,-2);
-      brim.rotation.x=Math.PI/2;
-      brim.scale.y=.90;
-      puff(head,scarf,98,76,6,20,20,20);
-      for(let j=0;j<25;j++){
-        const a=j*2.4, t=1-j/12, r=18*Math.sqrt(1-t*t);
-        puff(head,scarf,98+r*Math.cos(a),76+18*t,6+r*Math.sin(a),6,6,6);
-      }
-
-      // Batch repeated soft parts, including the tufts on the pompom.
-      for (const group of [head,doll]) {
-        for(const geo of [ball,tiny]){
-          const sets=new Map();
-          for(const piece of group.children) {
-            if(piece.geometry!==geo) continue;
-            if(!sets.has(piece.material)) sets.set(piece.material,[]);
-            sets.get(piece.material).push(piece);
-          }
-          for(const [mat,pieces] of sets){
-            if(pieces.length<2) continue;
-            const batch=new THREE.InstancedMesh(geo,mat,pieces.length);
-            pieces.forEach((piece,i)=>{
-              piece.updateMatrix();
-              batch.setMatrixAt(i,piece.matrix);
-              group.remove(piece);
-            });
-            batch.castShadow=batch.receiveShadow=true;
-            group.add(batch);
-          }
-        }
-      }
-    }
-    makeShelfElf();
+      const shade = new THREE.Mesh(new THREE.PlaneGeometry(.29, .225), contact);
+      shade.rotation.x = -Math.PI / 2;
+      shade.position.set(0, .0006, -.116);
+      figure.add(shade);
+      propsGroup.add(figure);
+    }, undefined, error => console.warn('Figurine de l’entrée indisponible', error));
 
     // Entryway doormat & catch-all tray on recessed oak shelf (facing entrance door)
     addBox(0.76, 0.015, 0.46, 6.68, 0.008, 5.15, mats.linenOchre, propsGroup, false);
